@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "source": "/home/ubuntu/creat-mesh/raw-data/episode_201_082617_57_120062_glove.hdf5",
+  "objects": [
+    {
+      "object_id": 1,
+      "target_key": "任务物品的种类:0",
+      "name": "打气筒",
+      "semantic_field": "任务物品的种类",
+      "value_index": 0,
+      "streams": {
+        "RGBD_0_color": [
+          {
+            "frame_index": 0,
+            "points": [
+              [
+                640,
+                435
+              ]
+            ],
+            "labels": [
+              1
+            ],
+            "mask_path": "/home/ubuntu/creat-mesh/outputs/episode_201_082617_57_120062_glove/seed_review_v1/RGBD_0_color_000000/mask.png"
+          }
+        ],
+        "RGBD_1_color": [
+          {
+            "frame_index": 0,
+            "points": [
+              [
+                496,
+                445
+              ]
+            ],
+            "labels": [
+              1
+            ],
+            "mask_path": "/home/ubuntu/creat-mesh/outputs/episode_201_082617_57_120062_glove/seed_review_v1/RGBD_1_color_000000/mask.png"
+          }
+        ],
+        "RGB_Camera0": [
+          {
+            "frame_index": 0,
+            "points": [
+              [
+                970,
+                382
+              ]
+            ],
+            "labels": [
+              1
+            ],
+            "mask_path": "/home/ubuntu/creat-mesh/outputs/episode_201_082617_57_120062_glove/seed_review_v1/RGB_Camera0_000000/mask.png"
+          }
+        ],
+        "RGB_Camera1": [
+          {
+            "frame_index": 0,
+            "points": [
+              [
+                1060,
+                570
+              ]
+            ],
+            "labels": [
+              1
+            ],
+            "mask_path": "/home/ubuntu/creat-mesh/outputs/episode_201_082617_57_120062_glove/seed_review_v1/RGB_Camera1_000000/mask.png"
+          }
+        ],
+        "RGB_Camera2": [
+          {
+            "frame_index": 0,
+            "points": [
+              [
+                852,
+                588
+              ]
+            ],
+            "labels": [
+              1
+            ],
+            "mask_path": "/home/ubuntu/creat-mesh/outputs/episode_201_082617_57_120062_glove/seed_review_v1/RGB_Camera2_000000/mask.png"
+          }
+        ]
+      }
+    }
+  ]
+}

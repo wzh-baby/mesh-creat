@@ -1,0 +1,28 @@
+{
+  "cameras": [
+    "RGBD_0_color",
+    "RGBD_1_color",
+    "RGB_Camera0",
+    "RGB_Camera1",
+    "RGB_Camera2"
+  ],
+  "depth_cameras": [
+    "RGBD_0_color",
+    "RGBD_1_color"
+  ],
+  "excluded_cameras": [
+    "RGB_Camera3",
+    "RGB_Camera4"
+  ],
+  "reconstruction_model": "SAM3D Objects",
+  "depth_correction": false,
+  "default_candidate_cameras": [
+    "RGBD_0_color",
+    "RGBD_1_color"
+  ],
+  "default_fit_cameras": [
+    "RGBD_0_color",
+    "RGBD_1_color"
+  ],
+  "reference_usage": "evaluation_only"
+}
