@@ -1,0 +1,39 @@
+{
+  "object": "cabinet_door",
+  "output": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-sam3d/door",
+  "same_object_state": true,
+  "anchor": "RGBD_0_color_000260",
+  "anchor_trials": 1,
+  "seeds": [
+    42
+  ],
+  "fusion": {
+    "early_fraction": 0.6,
+    "strength": 0.8
+  },
+  "views": [
+    {
+      "id": "RGB_Camera11_000142",
+      "rgb": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-inputs/RGB_Camera11_000142-door-isolated.png",
+      "mask": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-inputs/door-RGB_Camera11_000142-mask.png",
+      "reliability": 1.0,
+      "source_rgb": "/root/creat-mesh/outputs/cabinet1304/multiview-structure-v2/crop_RGB_Camera11_000142.png"
+    },
+    {
+      "id": "RGB_Camera8_000095",
+      "rgb": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-inputs/RGB_Camera8_000095-door-isolated.png",
+      "mask": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-inputs/door-RGB_Camera8_000095-mask.png",
+      "reliability": 1.0,
+      "source_rgb": "/root/creat-mesh/outputs/cabinet1304/multiview-structure-v2/crop_RGB_Camera8_000095.png"
+    },
+    {
+      "id": "RGBD_0_color_000260",
+      "rgb": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-inputs/RGBD_0_color_000260-door-isolated.png",
+      "mask": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-inputs/door-RGBD_0_color_000260-mask.png",
+      "reliability": 1.0,
+      "source_rgb": "/root/creat-mesh/outputs/cabinet1304/multiview-structure-v2/crop_RGBD_0_color_000260.png"
+    }
+  ],
+  "observation_note": "Different frames of the same rigid component; motion belongs to the component pose. Masks isolate the component before fusion. Occluded surfaces remain inferred.",
+  "mask_note": "Fill enclosed foreground holes so the black attached handle remains included with the opaque door panel."
+}

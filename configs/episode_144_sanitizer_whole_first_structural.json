@@ -1,0 +1,14 @@
+{
+  "whole_mesh": "../outputs/episode_144_sanitizer_sam3d_firstframe_v1/consensus-seed42/mesh.glb",
+  "output": "../outputs/episode_144_sanitizer_whole_first_v4",
+  "pitch_m": 0.004,
+  "turns": 4.0,
+  "interface": {
+    "axis": [0, 1, 0],
+    "canonical_y": 0.35,
+    "source": "detached RGB frame 900, first-frame SAM2 pump mask, and narrow-neck continuity",
+    "relation": "screw_detachable",
+    "parent": "bottle_body",
+    "child": "pump_cap"
+  }
+}

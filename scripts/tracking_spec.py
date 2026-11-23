@@ -47,6 +47,13 @@ TARGET_FIELDS = (
     "白板擦",
 )
 
+# Dataset annotations may include scene properties that use the same Chinese
+# ``*种类`` suffix as object labels.  They are metadata, not reconstruction
+# targets, and must not make an otherwise valid episode unusable.
+NON_TARGET_KIND_FIELDS = {
+    "桌布的种类",
+}
+
 
 def write_json(path, value):
     path = Path(path)
@@ -64,7 +71,7 @@ def semantic_targets(source):
         meta = handle["dataset/meta"]
         unknown = {
             key for key in set(meta.attrs) | set(meta) if key.endswith("种类")
-        } - set(TARGET_FIELDS)
+        } - set(TARGET_FIELDS) - NON_TARGET_KIND_FIELDS
         if unknown:
             raise ValueError(f"Unrecognized semantic kind fields: {sorted(unknown)}")
         fields = [

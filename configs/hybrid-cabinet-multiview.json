@@ -1,0 +1,408 @@
+{
+  "schema_version": 1,
+  "name": "cabinet_structured_hybrid_reference",
+  "base_mode": "fixed",
+  "root": "carcass",
+  "source_to_asset": [
+    [
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ],
+  "structure_mesh": "/root/creat-mesh/outputs/橱柜_多视角重建/橱柜.glb",
+  "structure_to_asset": [
+    [
+      0.48,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      -0.48,
+      0.0
+    ],
+    [
+      0.0,
+      0.48,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "output": "../outputs/cabinet-structured-hybrid-reference",
+  "visual_face_budget": 100000,
+  "parts": [
+    {
+      "name": "carcass",
+      "rest_transform": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "mass_kg": 10.721800170486597,
+      "static_friction": 0.55,
+      "dynamic_friction": 0.4,
+      "restitution": 0.02,
+      "evidence": "Structured proxy with nominal width 0.48 m; density and contact are priors.",
+      "structure_nodes": [
+        "shelf",
+        "back",
+        "right",
+        "left",
+        "bottom",
+        "top"
+      ],
+      "visual_to_asset": [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "multiview": {
+        "config": "hybrid-inputs/cabinet-carcass.json",
+        "anchor": "RGB_Camera10_000140",
+        "seed": 42
+      },
+      "visual_alignment": {
+        "rotation_rpy": [
+          1.5707963267948966,
+          0,
+          3.141592653589793
+        ],
+        "dimension_axis": 0,
+        "dimension_m": 0.48,
+        "center_asset": [
+          0,
+          0,
+          0.23677
+        ]
+      },
+      "geometry_quality": {
+        "checks": [
+          {
+            "name": "carcass_depth_width",
+            "kind": "extent_ratio",
+            "axis": 1,
+            "reference_axis": 0,
+            "range": [
+              0.65,
+              1.2
+            ],
+            "evidence": {
+              "kind": "visual_prior",
+              "basis": "Broad cabinet proportions visible in source; not a metric measurement.",
+              "view_ids": [
+                "RGB_Camera10_000140",
+                "RGB_Camera8_000095"
+              ]
+            }
+          },
+          {
+            "name": "lower_open_compartment",
+            "kind": "recess_ratio",
+            "axis": 1,
+            "reference_axis": 0,
+            "front_sign": -1,
+            "region": [
+              [
+                0.25,
+                0.12
+              ],
+              [
+                0.7,
+                0.35
+              ]
+            ],
+            "reference_region": [
+              [
+                0.02,
+                0.2
+              ],
+              [
+                0.03,
+                0.3
+              ]
+            ],
+            "range": [
+              0.25,
+              1.1
+            ],
+            "evidence": {
+              "kind": "visual_prior",
+              "basis": "Open lower compartment must have depth relative to front left upright. This checks depth, not exact interior dimensions.",
+              "view_ids": [
+                "RGB_Camera10_000140",
+                "RGB_Camera8_000095"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "door",
+      "rest_transform": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          -0.22559999999999997
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          -0.2349529382503069
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          1.3774394789351525e-17
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "mass_kg": 1.5947567285769824,
+      "static_friction": 0.55,
+      "dynamic_friction": 0.4,
+      "restitution": 0.02,
+      "evidence": "Structured door and handle proxy; hinge axis/110 degree limit/resistance are priors, not inferred from motion.",
+      "structure_nodes": [
+        "door_panel",
+        "door_handle"
+      ],
+      "joint_support_reason": "Door is supported by the explicit revolute constraint; small clearance from carcass is intentional. Hinge hardware is not modeled. Joint FK/dynamics are verified separately; overlap tests remain enabled.",
+      "visual_to_asset": [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "multiview": {
+        "config": "hybrid-inputs/cabinet-door.json",
+        "anchor": "RGBD_0_color_000260",
+        "seed": 42
+      },
+      "visual_alignment": {
+        "rotation_rpy": [
+          0,
+          3.141592653589793,
+          0
+        ],
+        "dimension_axis": 0,
+        "dimension_m": 0.43536,
+        "center_asset": [
+          0.00024,
+          -0.247,
+          0.23605
+        ],
+        "evidence": "Generated X/Z panel plane aligned with handle on cabinet right and front toward -Y. Dimensions remain nominal priors."
+      },
+      "geometry_quality": {
+        "checks": [
+          {
+            "name": "door_body_thickness",
+            "kind": "panel_thickness_ratio",
+            "axis": 1,
+            "reference_axis": 0,
+            "region": [
+              [
+                0.2,
+                0.2
+              ],
+              [
+                0.55,
+                0.8
+              ]
+            ],
+            "range": [
+              0.015,
+              0.08
+            ],
+            "evidence": {
+              "kind": "visual_prior",
+              "basis": "Broad thin-board prior from visible door edge; upper limit 8% of width, not measured thickness. Central-left ROI excludes handle and bevel.",
+              "view_ids": [
+                "RGB_Camera11_000142",
+                "RGB_Camera8_000095",
+                "RGBD_0_color_000260"
+              ]
+            }
+          },
+          {
+            "name": "door_height_width",
+            "kind": "extent_ratio",
+            "axis": 2,
+            "reference_axis": 0,
+            "range": [
+              0.8,
+              1.15
+            ],
+            "evidence": {
+              "kind": "visual_prior",
+              "basis": "Door approximately square; broad ratio prior, not calibrated measurement.",
+              "view_ids": [
+                "RGB_Camera11_000142",
+                "RGB_Camera8_000095",
+                "RGBD_0_color_000260"
+              ]
+            }
+          },
+          {
+            "name": "handle_geometric_protrusion",
+            "kind": "protrusion_ratio",
+            "axis": 1,
+            "reference_axis": 0,
+            "front_sign": -1,
+            "region": [
+              [
+                0.8,
+                0.28
+              ],
+              [
+                0.84,
+                0.55
+              ]
+            ],
+            "reference_region": [
+              [
+                0.57,
+                0.28
+              ],
+              [
+                0.62,
+                0.55
+              ]
+            ],
+            "range": [
+              0.01,
+              0.15
+            ],
+            "evidence": {
+              "kind": "visual_prior",
+              "basis": "Handle visibly projects from the front. ROI requires geometric relief; texture alone must not pass. Handle clearance is not validated.",
+              "view_ids": [
+                "RGB_Camera11_000142",
+                "RGBD_0_color_000260"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "joints": [
+    {
+      "name": "door_hinge",
+      "type": "revolute",
+      "parent": "carcass",
+      "child": "door",
+      "axis": [
+        0,
+        0,
+        -1
+      ],
+      "lower": 0,
+      "upper": 1.9198621771937625,
+      "effort": 8,
+      "velocity": 1.5,
+      "damping": 0.045,
+      "friction": 0.75
+    }
+  ],
+  "appearance_pipeline": "multiview",
+  "visual_mode": "per_part"
+}

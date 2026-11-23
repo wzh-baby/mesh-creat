@@ -1,0 +1,31 @@
+{
+  "object": "hand_sanitizer",
+  "output": "/root/creat-mesh/outputs/episode_144_sanitizer_sam3d_v17",
+  "same_object_state": true,
+  "mask_contour_check": false,
+  "mask_contour_check_reason": "The sanitizer is small in the 1920x1200 fixed-camera frame and the source masks were verified in cropped previews.",
+  "anchor": "RGB_Camera0_900",
+  "anchor_trials": 1,
+  "seeds": [
+    42
+  ],
+  "fusion": {
+    "early_fraction": 0.6,
+    "strength": 0.8
+  },
+  "views": [
+    {
+      "id": "RGB_Camera0_900",
+      "rgb": "/root/creat-mesh/outputs/episode_144_sanitizer_v5/source/rgb.png",
+      "mask": "/root/creat-mesh/outputs/episode_144_sanitizer_v5/source/mask.png",
+      "reliability": 1.0
+    },
+    {
+      "id": "RGB_Camera1_900",
+      "rgb": "/root/creat-mesh/outputs/episode_144_sanitizer_v5/RGB_Camera1_000900/rgb.png",
+      "mask": "/root/creat-mesh/outputs/episode_144_sanitizer_v5/RGB_Camera1_000900/mask.png",
+      "reliability": 0.8
+    }
+  ],
+  "observation_note": "Two fixed RGB views of the hand sanitizer. Camera1 is partially occluded by the hand and receives lower reliability."
+}

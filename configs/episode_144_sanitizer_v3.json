@@ -1,0 +1,11 @@
+{
+  "episode": "../outputs/episode_144_inspect",
+  "output": "../outputs/episode_144_sanitizer_v3",
+  "semantic_field": "任务物品的种类",
+  "target": "免洗洗手液",
+  "frames": [
+    {"role":"source","camera":"RGB_Camera0","frame_index":900,"crop_xyxy":[820,230,1100,450],"parts":[{"points":[[940,320],[920,350],[975,300]],"labels":[1,1,1]},{"points":[[830,430],[1080,430]],"labels":[0,0]}]},
+    {"role":"validation","camera":"RGB_Camera1","frame_index":900,"crop_xyxy":[850,400,1250,700],"parts":[{"points":[[1050,530],[1030,570],[1100,500]],"labels":[1,1,1]},{"points":[[860,680],[1240,680]],"labels":[0,0]}]},
+    {"role":"validation","camera":"RGB_Camera2","frame_index":900,"crop_xyxy":[650,350,1050,750],"parts":[{"points":[[820,500],[800,550],[870,460]],"labels":[1,1,1]},{"points":[[660,720],[1040,720]],"labels":[0,0]}]}
+  ]
+}

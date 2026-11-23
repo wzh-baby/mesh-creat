@@ -1,0 +1,50 @@
+{
+  "object": "示例物体",
+  "output": "../outputs/example-multiview",
+  "same_object_state": true,
+  "frame_policy": {
+    "mode": "first_frame_then_explicit_fallback",
+    "min_mask_pixels": 16
+  },
+  "anchor": "front",
+  "anchor_trials": 1,
+  "anchor_weight": 2.0,
+  "seeds": [
+    42
+  ],
+  "fusion": {
+    "early_fraction": 0.6,
+    "strength": 0.8
+  },
+  "fusion_stages": [
+    "ss",
+    "slat"
+  ],
+  "view_candidates": [
+    {
+      "id": "front",
+      "candidates": [
+        {
+          "frame": 0,
+          "rgb": "../inputs/example/front.png",
+          "mask": "../inputs/example/front-mask.png",
+          "timestamp_ms": 1000,
+          "reliability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "side",
+      "candidates": [
+        {
+          "frame": 0,
+          "rgb": "../inputs/example/side.png",
+          "mask": "../inputs/example/side-mask.png",
+          "timestamp_ms": 1000,
+          "reliability": 1.0
+        }
+      ]
+    }
+  ],
+  "structure_views": []
+}

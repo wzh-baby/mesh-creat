@@ -1,0 +1,29 @@
+{
+  "object": "喷雾瓶",
+  "output": "../outputs/episode_177_spray_multiview-fast",
+  "same_object_state": true,
+  "anchor": "RGB_Camera0",
+  "seeds": [
+    42
+  ],
+  "fusion": {
+    "early_fraction": 0.4,
+    "strength": 0.8
+  },
+  "views": [
+    {
+      "id": "RGB_Camera0",
+      "rgb": "../outputs/episode_177_inspect/seeds/objects/object_001/RGB_Camera0_000000/rgb.png",
+      "mask": "../outputs/episode_177_inspect/seeds/objects/object_001/RGB_Camera0_000000/mask.png",
+      "frame": 0,
+      "reliability": 1.0
+    },
+    {
+      "id": "RGB_Camera1",
+      "rgb": "../outputs/episode_177_inspect/seeds/objects/object_001/RGB_Camera1_000000/rgb.png",
+      "mask": "../outputs/episode_177_inspect/seeds/objects/object_001/RGB_Camera1_000000/mask.png",
+      "frame": 0,
+      "reliability": 1.0
+    }
+  ]
+}

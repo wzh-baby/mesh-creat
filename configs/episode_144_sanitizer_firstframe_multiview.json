@@ -1,0 +1,77 @@
+{
+  "object": "hand_sanitizer",
+  "output": "/root/creat-mesh/outputs/episode_144_sanitizer_sam3d_firstframe_v1",
+  "same_object_state": true,
+  "frame_policy": {
+    "mode": "first_frame_then_explicit_fallback",
+    "min_mask_pixels": 500
+  },
+  "anchor": "RGB_Camera0_0",
+  "anchor_trials": 1,
+  "quality": {
+    "mesh_postprocess": true,
+    "texture_baking": true,
+    "layout_postprocess": false,
+    "vertex_color": false,
+    "simplify": 0.85,
+    "fill_holes": true,
+    "fill_holes_max_size": 0.04,
+    "texture_size": 2048
+  },
+  "seeds": [42],
+  "fusion": {
+    "early_fraction": 0.6,
+    "strength": 0.8
+  },
+  "view_candidates": [
+    {
+      "id": "RGB_Camera0_0",
+      "candidates": [
+        {
+          "frame": 0,
+          "rgb": "../outputs/episode_144_inspect/first_frames/RGB_Camera0.png",
+          "mask": "../outputs/episode_144_inspect/RGB_Camera0_frame000_mask.png",
+          "reliability": 1.0
+        },
+        {
+          "frame": 900,
+          "rgb": "../outputs/episode_144_sanitizer_v5/source/rgb.png",
+          "mask": "../outputs/episode_144_sanitizer_v5/source/mask.png",
+          "reliability": 0.55
+        }
+      ]
+    },
+    {
+      "id": "RGB_Camera1_0",
+      "candidates": [
+        {
+          "frame": 0,
+          "rgb": "../outputs/episode_144_inspect/first_frames/RGB_Camera1.png",
+          "mask": "../outputs/episode_144_inspect/RGB_Camera1_frame000_mask.png",
+          "reliability": 0.85
+        },
+        {
+          "frame": 900,
+          "rgb": "../outputs/episode_144_sanitizer_v5/RGB_Camera1_000900/rgb.png",
+          "mask": "../outputs/episode_144_sanitizer_v5/RGB_Camera1_000900/mask.png",
+          "reliability": 0.45
+        }
+      ]
+    }
+  ],
+  "structure_views": [
+    {
+      "id": "RGB_Camera0_detached_cap",
+      "frame": 900,
+      "role": "detached_pump_cap_structure",
+      "rgb": "../outputs/episode_144_sanitizer_v5/source/rgb.png"
+    },
+    {
+      "id": "RGB_Camera1_detached_cap",
+      "frame": 900,
+      "role": "detached_pump_cap_structure",
+      "rgb": "../outputs/episode_144_sanitizer_v5/RGB_Camera1_000900/rgb.png"
+    }
+  ],
+  "observation_note": "SAM3D uses synchronized frame-0 views where the bottle and blue pump are assembled. Later frame-900 RGB images are registered as structure evidence only and are excluded from SAM3D conditioning."
+}

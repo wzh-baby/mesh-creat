@@ -1,0 +1,23 @@
+{
+  "source_hdf5": "../raw-data/example.hdf5",
+  "output": "../outputs/example-asset-pipeline",
+  "sam2": {
+    "prompts": "../configs/example-prompts.json",
+    "output": "sam2"
+  },
+  "sam3d": {
+    "config": "../configs/object.multiview.json",
+    "output": "sam3d",
+    "mode": "consensus"
+  },
+  "structure": {
+    "config": "../configs/object.structure.json",
+    "workflow": "structure_only",
+    "output": "structure"
+  },
+  "physics": {
+    "backend": "provider",
+    "output": "physics",
+    "interaction_output": "interaction"
+  }
+}

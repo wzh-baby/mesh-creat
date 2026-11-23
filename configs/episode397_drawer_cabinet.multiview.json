@@ -1,0 +1,29 @@
+{
+  "object": "桌面抽屉柜",
+  "output": "../outputs/unified-whole-hq-v1/drawer_cabinet",
+  "same_object_state": true,
+  "anchor": "RGB_Camera1",
+  "anchor_trials": 1,
+  "anchor_weight": 2.0,
+  "seeds": [42],
+  "stage1_steps": 25,
+  "stage2_steps": 25,
+  "fusion_stages": ["ss", "slat"],
+  "quality": {
+    "mesh_postprocess": true,
+    "texture_baking": true,
+    "layout_postprocess": false,
+    "vertex_color": false,
+    "simplify": 0.85,
+    "fill_holes": true,
+    "fill_holes_max_size": 0.04,
+    "texture_size": 2048
+  },
+  "views": [
+    {"id":"RGB_Camera1", "rgb":"../outputs/unified-whole-hq-v1/episode397_masks/objects/object_001/RGB_Camera1_000000/rgb.png", "mask":"../outputs/unified-whole-hq-v1/episode397_masks/objects/object_001/RGB_Camera1_000000/mask.png", "reliability":1.0},
+    {"id":"RGB_Camera0", "rgb":"../outputs/unified-whole-hq-v1/episode397_masks/objects/object_001/RGB_Camera0_000000/rgb.png", "mask":"../outputs/unified-whole-hq-v1/episode397_masks/objects/object_001/RGB_Camera0_000000/mask.png", "reliability":0.8},
+    {"id":"RGB_Camera2", "rgb":"../outputs/unified-whole-hq-v1/episode397_masks/objects/object_001/RGB_Camera2_000000/rgb.png", "mask":"../outputs/unified-whole-hq-v1/episode397_masks/objects/object_001/RGB_Camera2_000000/mask.png", "reliability":0.5}
+  ],
+  "structure_views": [],
+  "frame_policy": {"mode":"first_frame_only"}
+}

@@ -1,0 +1,55 @@
+{
+  "object": "大提梁壶",
+  "output": "../outputs/kettle-multiview",
+  "same_object_state": true,
+  "max_time_delta_ms": 20,
+  "anchor": "RGB_Camera0",
+  "seeds": [
+    42,
+    43
+  ],
+  "fusion": {
+    "early_fraction": 0.6,
+    "strength": 0.8
+  },
+  "views": [
+    {
+      "id": "RGB_Camera1",
+      "rgb": "../outputs/kettle-multiview-inputs/RGB_Camera1.png",
+      "mask": "../outputs/kettle-multiview-inputs/RGB_Camera1-mask.png",
+      "timestamp_ms": 1780980446780,
+      "frame": 4,
+      "calibration_valid": true,
+      "reliability": 1.0
+    },
+    {
+      "id": "RGB_Camera2",
+      "rgb": "../outputs/kettle-multiview-inputs/RGB_Camera2.png",
+      "mask": "../outputs/kettle-multiview-inputs/RGB_Camera2-mask.png",
+      "timestamp_ms": 1780980446777,
+      "frame": 8,
+      "calibration_valid": true,
+      "reliability": 1.0
+    },
+    {
+      "id": "RGBD_0_color",
+      "rgb": "../outputs/kettle-multiview-inputs/RGBD_0_color.png",
+      "mask": "../outputs/kettle-multiview-inputs/RGBD_0_color-mask.png",
+      "timestamp_ms": 1780980446781,
+      "frame": 35,
+      "calibration_valid": true,
+      "reliability": 1.0
+    },
+    {
+      "id": "RGB_Camera0",
+      "rgb": "../outputs/kettle-multiview-inputs/RGB_Camera0.png",
+      "mask": "../outputs/kettle-multiview-inputs/RGB_Camera0-mask.png",
+      "timestamp_ms": 1780980446781,
+      "frame": 26,
+      "calibration_valid": true,
+      "reliability": 1.0
+    }
+  ],
+  "anchor_trials": 1,
+  "anchor_weight": 2.0
+}

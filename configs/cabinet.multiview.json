@@ -1,0 +1,75 @@
+{
+  "object": "橱柜",
+  "output": "../outputs/cabinet-multiview",
+  "source": "episode_1304_183229_137_120104_glove.hdf5",
+  "same_object_state": true,
+  "max_time_delta_ms": 20,
+  "anchor": "RGB_Camera8",
+  "anchor_trials": 2,
+  "anchor_weight": 2.0,
+  "quality": {
+    "mesh_postprocess": true,
+    "texture_baking": true,
+    "layout_postprocess": false,
+    "vertex_color": false,
+    "simplify": 0.85,
+    "fill_holes": true,
+    "fill_holes_max_size": 0.04,
+    "texture_size": 2048
+  },
+  "seeds": [
+    42
+  ],
+  "fusion": {
+    "early_fraction": 0.6,
+    "strength": 0.8
+  },
+  "views": [
+    {
+      "id": "RGB_Camera8",
+      "rgb": "../outputs/cabinet-multiview-inputs/RGB_Camera8.png",
+      "mask": "../outputs/unified-whole-hq-v1/cabinet-agent-mask-v1/corrected_masks/RGB_Camera8.png",
+      "timestamp_ms": 1769769160393,
+      "frame": 4,
+      "reliability": 1.0,
+      "calibration_usage": "image condition only; no extrinsics used by generator"
+    },
+    {
+      "id": "RGB_Camera4",
+      "rgb": "../outputs/cabinet-multiview-inputs/RGB_Camera4.png",
+      "mask": "../outputs/unified-whole-hq-v1/cabinet-agent-mask-v1/corrected_masks/RGB_Camera4.png",
+      "timestamp_ms": 1769769160393,
+      "frame": 6,
+      "reliability": 1.0,
+      "calibration_usage": "image condition only; no extrinsics used by generator"
+    },
+    {
+      "id": "RGBD_0_color",
+      "rgb": "../outputs/cabinet-multiview-inputs/RGBD_0_color.png",
+      "mask": "../outputs/unified-whole-hq-v1/cabinet-agent-mask-v1/corrected_masks/RGBD_0_color.png",
+      "timestamp_ms": 1769769160377,
+      "frame": 7,
+      "reliability": 1.0,
+      "calibration_usage": "image condition only; no extrinsics used by generator"
+    },
+    {
+      "id": "RGB_Camera1",
+      "rgb": "../outputs/cabinet-multiview-inputs/RGB_Camera1.png",
+      "mask": "../outputs/cabinet-multiview-inputs/RGB_Camera1-mask.png",
+      "timestamp_ms": 1769769160392,
+      "frame": 31,
+      "reliability": 0.65,
+      "calibration_usage": "image condition only; no extrinsics used by generator"
+    }
+  ],
+  "mask_agent": {
+    "enabled": false,
+    "role": "disabled_after_detail_audit"
+  },
+  "detail_geometry": {
+    "enabled": true,
+    "strict": true,
+    "min_hole_area": 64,
+    "output_dir": "detail_validation"
+  }
+}

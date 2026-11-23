@@ -1,0 +1,22 @@
+{
+  "object": "hand_sanitizer_pump_cap",
+  "output": "/root/creat-mesh/outputs/episode_144_sanitizer_parts/pump_sam3d_v1",
+  "same_object_state": true,
+  "frame_policy": {"mode": "first_frame_then_explicit_fallback", "min_mask_pixels": 300},
+  "anchor": "RGB_Camera0_0",
+  "anchor_trials": 1,
+  "seeds": [42],
+  "fusion": {"early_fraction": 0.6, "strength": 0.8},
+  "view_candidates": [
+    {"id":"RGB_Camera0_0", "candidates":[
+      {"frame":0,"rgb":"../outputs/episode_144_inspect/first_frames/RGB_Camera0.png","mask":"../outputs/episode_144_inspect/RGB_Camera0_frame000_pump_cap_mask.png","reliability":1.0}
+    ]},
+    {"id":"RGB_Camera1_0", "candidates":[
+      {"frame":0,"rgb":"../outputs/episode_144_inspect/first_frames/RGB_Camera1.png","mask":"../outputs/episode_144_inspect/RGB_Camera1_frame000_pump_cap_mask.png","reliability":0.85}
+    ]}
+  ],
+  "structure_views": [
+    {"id":"RGB_Camera0_detached_cap","frame":900,"role":"detached_pump_cap","rgb":"../outputs/episode_144_sanitizer_v5/source/rgb.png"},
+    {"id":"RGB_Camera1_detached_cap","frame":900,"role":"detached_pump_cap","rgb":"../outputs/episode_144_sanitizer_v5/RGB_Camera1_000900/rgb.png"}
+  ]
+}

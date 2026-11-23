@@ -1,0 +1,35 @@
+{
+  "object": "cabinet_carcass",
+  "output": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-sam3d/carcass",
+  "same_object_state": true,
+  "anchor": "RGB_Camera10_000140",
+  "anchor_trials": 1,
+  "seeds": [
+    42
+  ],
+  "fusion": {
+    "early_fraction": 0.6,
+    "strength": 0.8
+  },
+  "views": [
+    {
+      "id": "RGB_Camera10_000140",
+      "rgb": "/root/creat-mesh/outputs/cabinet1304/multiview-structure-v2/crop_RGB_Camera10_000140.png",
+      "mask": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-inputs/carcass-RGB_Camera10_000140-mask.png",
+      "reliability": 1.0
+    },
+    {
+      "id": "RGB_Camera0_000140",
+      "rgb": "/root/creat-mesh/outputs/cabinet1304/multiview-structure-v2/crop_RGB_Camera0_000140.png",
+      "mask": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-inputs/carcass-RGB_Camera0_000140-mask.png",
+      "reliability": 1.0
+    },
+    {
+      "id": "RGB_Camera8_000095",
+      "rgb": "/root/creat-mesh/outputs/cabinet1304/multiview-structure-v2/crop_RGB_Camera8_000095.png",
+      "mask": "/root/creat-mesh/outputs/cabinet-structured-hybrid-reference-inputs/carcass-RGB_Camera8_000095-mask.png",
+      "reliability": 1.0
+    }
+  ],
+  "observation_note": "Different frames of the same rigid component; motion belongs to the component pose. Masks isolate the component before fusion. Occluded surfaces remain inferred."
+}

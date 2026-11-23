@@ -1,0 +1,64 @@
+{
+  "object": "冰箱",
+  "output": "../outputs/fridge-multiview",
+  "source": "episode_424_152544_91_120080_glove.hdf5",
+  "same_object_state": true,
+  "max_time_delta_ms": 20,
+  "anchor": "RGB_Camera2",
+  "anchor_trials": 2,
+  "anchor_weight": 2.0,
+  "seeds": [
+    42
+  ],
+  "fusion": {
+    "early_fraction": 0.6,
+    "strength": 0.8
+  },
+  "views": [
+    {
+      "id": "RGB_Camera2",
+      "rgb": "../outputs/fridge-multiview-inputs/RGB_Camera2.png",
+      "mask": "../outputs/fridge-multiview-inputs/RGB_Camera2-mask.png",
+      "timestamp_ms": 1776669956668,
+      "frame": 14,
+      "reliability": 1.0,
+      "calibration_usage": "image condition only; no extrinsics used by generator"
+    },
+    {
+      "id": "RGB_Camera3",
+      "rgb": "../outputs/fridge-multiview-inputs/RGB_Camera3.png",
+      "mask": "../outputs/fridge-multiview-inputs/RGB_Camera3-mask.png",
+      "timestamp_ms": 1776669956668,
+      "frame": 3,
+      "reliability": 1.0,
+      "calibration_usage": "image condition only; no extrinsics used by generator"
+    },
+    {
+      "id": "RGB_Camera4",
+      "rgb": "../outputs/fridge-multiview-inputs/RGB_Camera4.png",
+      "mask": "../outputs/fridge-multiview-inputs/RGB_Camera4-mask.png",
+      "timestamp_ms": 1776669956668,
+      "frame": 26,
+      "reliability": 0.75,
+      "calibration_usage": "image condition only; no extrinsics used by generator"
+    },
+    {
+      "id": "RGB_Camera8",
+      "rgb": "../outputs/fridge-multiview-inputs/RGB_Camera8.png",
+      "mask": "../outputs/fridge-multiview-inputs/RGB_Camera8-mask.png",
+      "timestamp_ms": 1776669956668,
+      "frame": 16,
+      "reliability": 0.45,
+      "calibration_usage": "image condition only; no extrinsics used by generator"
+    },
+    {
+      "id": "RGBD_0_color",
+      "rgb": "../outputs/fridge-multiview-inputs/RGBD_0_color.png",
+      "mask": "../outputs/fridge-multiview-inputs/RGBD_0_color-mask.png",
+      "timestamp_ms": 1776669956682,
+      "frame": 9,
+      "reliability": 1.0,
+      "calibration_usage": "image condition only; no extrinsics used by generator"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "output": "../outputs/episode_144_sanitizer_parts/screw_asset",
+  "parts": [
+    {"name": "body", "config": "episode_144_sanitizer_body_multiview.json"},
+    {"name": "pump_cap", "config": "episode_144_sanitizer_pump_multiview.json"}
+  ],
+  "relation": {
+    "type": "screw",
+    "pitch_m": 0.004,
+    "turns": 4.0,
+    "axis": [0, 1, 0]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "whole_mesh": "../outputs/episode_144_sanitizer_sam3d_firstframe_v1/consensus-seed42/mesh.glb",
+  "output": "../outputs/episode_144_sanitizer_structured_v1",
+  "interface_y": 0.305,
+  "pitch_m": 0.004,
+  "turns": 4.0,
+  "workflow": "structured_parametric_assembly_from_whole_surface",
+  "evidence": "detached frame 900, first-frame pump mask, and explicit hollow neck interface"
+}

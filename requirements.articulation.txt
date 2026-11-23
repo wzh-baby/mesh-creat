@@ -1,0 +1,13 @@
+# Direct dependencies verified for RGB observation and MuJoCo structure review.
+mujoco==3.17.0
+numpy==2.3.5
+Pillow==12.0.0
+opencv-python-headless==5.0.0.93
+h5py==3.16.0
+trimesh==5.2.0
+rtree==1.4.1
+scipy==1.15.3
+# Deterministic solid clipping/capping for convex collision decomposition.
+manifold3d==3.5.5
+# Bake reconstructed vertex colors into UV textures for the MuJoCo preview.
+xatlas==0.0.11
