@@ -165,7 +165,11 @@ def main():
             str(DEFAULT_WEIGHTS),
         ),
     )
-    pipeline, resolved_config = load_pipeline(weights)
+    if config.get("depth_source"):
+        from projected_pointmaps import load_external_pipeline
+        pipeline, resolved_config = load_external_pipeline(weights, config_path, config, views)
+    else:
+        pipeline, resolved_config = load_pipeline(weights)
     prepared = {}
     with torch.inference_mode():
         for view in views:

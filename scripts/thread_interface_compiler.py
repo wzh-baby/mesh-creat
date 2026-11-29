@@ -388,7 +388,8 @@ def compile_thread_plan(structure_plan, output, feature_plan=None, source_hdf5=N
                 handle.write("v %.17g %.17g %.17g\n" % tuple(vertex))
             for face in combined.faces:
                 handle.write("f %d %d %d\n" % tuple(np.asarray(face, dtype=int) + 1))
-        combined_scene.add_geometry(combined, node_name=name)
+        combined_scene.add_geometry(combined, node_name=name,
+                                    transform=np.asarray(parts[name].get("rest_transform", np.eye(4))))
         record = {
             "name": name,
             "visual": f"parts/{name}/mesh.obj",
@@ -404,11 +405,14 @@ def compile_thread_plan(structure_plan, output, feature_plan=None, source_hdf5=N
         compiled_parts.append(record)
     combined_scene.export(output / "thread_compiled_parts.glb")
     report["parts"] = compiled_parts
-    normalized_joints = []
+    normalized_joints = [copy.deepcopy(j) for j in plan.get("joints", [])
+                         if j.get("type", j.get("relation")) not in {"screw", "thread"}]
+    original_joints = {j["name"]: j for j in plan.get("joints", [])}
     for item in report["interfaces"]:
         if item.get("status") != "passed":
             continue
         normalized_joints.append({
+            **original_joints.get(item["name"], {}),
             "name": item["name"],
             "type": "screw",
             "parent": item["parent"],
@@ -416,7 +420,7 @@ def compile_thread_plan(structure_plan, output, feature_plan=None, source_hdf5=N
             "axis": item["axis"],
             "origin": item["origin"],
             "pitch_m": item["pitch_m"],
-            "evidence": ["whole-object SAM3D mesh", "thread interface compiler"],
+            "evidence": original_joints.get(item["name"], {}).get("evidence") or ["thread interface compiler"],
             "interface": {
                 "turns": item["turns"],
                 "male_radius_m": item["male_radius_m"],
@@ -431,7 +435,8 @@ def compile_thread_plan(structure_plan, output, feature_plan=None, source_hdf5=N
         "mode": "structure_only",
         "physics_pending": True,
         "physics_estimator": "usdcraft",
-        "root": next(iter(parts), None),
+        "root": plan.get("root", next(iter(parts), None)),
+        **{k: plan[k] for k in ("frame", "joint_frame", "features", "photo_visuals", "partition_method") if k in plan},
         "source_structure_plan": str(structure_plan),
         "source_hdf5": source_hdf5,
         "assembled_visual": "thread_compiled_parts.glb",
@@ -439,7 +444,7 @@ def compile_thread_plan(structure_plan, output, feature_plan=None, source_hdf5=N
             "name": item["name"],
             "visual": item["visual"],
             "collision": item["collision"],
-            "rest_transform": np.eye(4).tolist(),
+            "rest_transform": parts[item["name"]].get("rest_transform", np.eye(4).tolist()),
             "evidence": ["whole-object SAM3D mesh", "thread interface compiler"],
             **({"material": item["material"]} if item.get("material") else {}),
             **({"texture": item["texture"]} if item.get("texture") else {}),

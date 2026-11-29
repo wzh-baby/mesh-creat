@@ -4,7 +4,20 @@
 统一入口：python pipeline.py <流程> <参数>。
 主流程 reconstruct 使用多视角条件生成 SAM3D mesh。
 
-完整的资产到物理属性主流程使用 ``asset-pipeline``。它按顺序执行 HDF5 审计、SAM2
+固定相机拍摄的桌面操作可直接输入 RealSense RGB-D 录像。录制中的多个目标共用同一套重建、定标、贴图、碰撞与物理估计算子，输出 outputs/raw-assets/<录像名>/assets.zip。
+
+  python3 pipeline.py asset-pipeline ../raw-data/20261125_120018.zip
+
+HDF5、RGB-D ZIP 和单目环绕 MP4 默认清点采样画面中可辨认的全部物体。可重复使用 --target 按编号或清单名称选取物体。独立下载路径和失败原因见输出目录的 delivery.json；其中的总包收录本次成功交付的物体。
+
+默认逐物体使用 Agent 根据实拍证据判断交互。指定 --whole-rigid object-01 可将一个目标作为单一刚体，单独使用 --whole-rigid 则覆盖本次所有目标。
+SAM3D 生成初始表面后，Agent 对照实拍检查外形与贴图。可动部件按观测关系组合算子。两类资产均由 USDCraft 估计物理属性。
+
+带标定、多固定机位的 HDF5 桌面插入任务也可直接输入原始录像。
+
+  python3 pipeline.py asset-pipeline ../raw-data/episode_654_183406_60_110125_glove.hdf5
+
+已有 HDF5 配方的资产到物理属性主流程使用 ``asset-pipeline``。它按顺序执行 HDF5 审计、SAM2
 掩码、首帧优先的多视角 SAM3D 整体网格、结构部件拆分、几何特征和关系算子、几何对齐
 碰撞体、MuJoCo 交互门禁，最后才把通过门禁的结构计划交给 USDCraft 估计物理属性。
 主编排器位于 ``scripts/run_asset_pipeline.py``，流程说明和 recipe 字段见
@@ -211,3 +224,15 @@ the final URDF, USDZ, Isaac USD, physics estimates, and validation reports.  A
 rigid object may have zero joints.  Articulated objects must pass every required
 joint and motion check before USDCraft runs.  Visual meshes and structure
 relations are kept authoritative throughout the physics stage.
+
+单目环绕视频与万向脚轮
+--------------------
+
+对于静止物体的环绕拍摄，asset-pipeline 接受 MP4。已审核的视频配置按文件的
+SHA-256 保存在 configs/video。运行已有椅子数据时可直接使用主入口。
+
+    python3 pipeline.py asset-pipeline ../raw-data/6a9a70f50bb9e8b0db3a841762fba9be.mp4 --output outputs/office-chair
+
+对于新视频，使用 --video-config 配置目标的归一化正负点、取帧步长、同一表面上
+两个可见尺度端点及其距离。相机位姿由 COLMAP 恢复，目标轮廓提供米制配准参考。SAM3D 初始网格经配准和照片投影后，沿用与 HDF5、ZIP 相同的逐目标复核、结构和 USDCraft 阶段。单目标资产包为 asset.zip。
+相同命令可复用检查点，--plan 可查看哪些阶段需要运行。

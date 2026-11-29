@@ -1,0 +1,29 @@
+{
+  "object-01": {
+    "density_kg_m3": 2480,
+    "static_friction": 0.43,
+    "dynamic_friction": 0.34,
+    "restitution": 0.08,
+    "shell_thickness_m": 0.00255
+  },
+  "object-02": {
+    "density_kg_m3": 2480,
+    "static_friction": 0.43,
+    "dynamic_friction": 0.34,
+    "restitution": 0.08,
+    "shell_thickness_m": 0.00255
+  },
+  "object-03": {
+    "density_kg_m3": 2480,
+    "static_friction": 0.43,
+    "dynamic_friction": 0.34,
+    "restitution": 0.08,
+    "shell_thickness_m": 0.003
+  },
+  "object-04": {
+    "density_kg_m3": 570,
+    "static_friction": 0.48,
+    "dynamic_friction": 0.37,
+    "restitution": 0.06
+  }
+}

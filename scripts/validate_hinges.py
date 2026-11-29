@@ -134,14 +134,15 @@ def validate_urdf(path, *, min_hinges=1, required_joints=()):
                     raise ValueError(f"{name}: joint axis must be unit length")
                 joint["axis"] = [v / norm for v in axis]
                 limit = element.find("limit")
-                if limit is None:
+                if limit is None and kind != "continuous":
                     raise ValueError(f"{name}: missing limits")
-                for field in ("effort", "velocity"):
+                for field in (("effort", "velocity") if limit is not None else ()):
                     value = numbers(limit.get(field), 1, f"{name} {field}")[0]
                     if value <= 0:
                         raise ValueError(f"{name}: {field} must be positive")
                 if kind == "continuous":
-                    joint["lower"], joint["upper"] = -math.pi, math.pi
+                    if limit is not None and any(k in limit.attrib for k in ("lower", "upper")):
+                        raise ValueError(f"{name}: continuous joint cannot have angular stops")
                 else:
                     joint["lower"] = numbers(limit.get("lower"), 1, f"{name} lower")[0]
                     joint["upper"] = numbers(limit.get("upper"), 1, f"{name} upper")[0]
@@ -149,7 +150,7 @@ def validate_urdf(path, *, min_hinges=1, required_joints=()):
                         raise ValueError(
                             f"{name}: lower limit must be below upper limit"
                         )
-                if not joint["lower"] <= 0 <= joint["upper"]:
+                if kind != "continuous" and not joint["lower"] <= 0 <= joint["upper"]:
                     warnings.append(
                         f"{name}: zero pose is outside limits; kinematic baseline clamps to nearest limit"
                     )
@@ -170,14 +171,14 @@ def validate_urdf(path, *, min_hinges=1, required_joints=()):
         if visited != set(links):
             raise ValueError("Joint graph contains a disconnected cycle")
         report.update(root_link=root, link_count=len(links), joint_count=len(joints))
-        hinges = [j for j in joints.values() if j["type"] == "revolute"]
+        hinges = [j for j in joints.values() if j["type"] in ("revolute", "continuous")]
         if len(hinges) < min_hinges:
             errors.append(
                 f"Expected at least {min_hinges} revolute hinges; found {len(hinges)}"
             )
-        missing = set(required_joints) - {j["name"] for j in hinges}
+        missing = set(required_joints) - set(joints)
         if missing:
-            errors.append(f"Required revolute joints missing: {sorted(missing)}")
+            errors.append(f"Required joints missing: {sorted(missing)}")
         # Moving links and their fixed descendants must carry physical geometry and mass.
         moving = set()
         for name in order:
@@ -206,7 +207,7 @@ def validate_urdf(path, *, min_hinges=1, required_joints=()):
                 pivots[name] = frame
                 motion = identity()
                 if joint["type"] != "fixed":
-                    q = overrides.get(name, max(joint["lower"], min(0, joint["upper"])))
+                    q = overrides.get(name, max(joint.get("lower", 0), min(0, joint.get("upper", 0))))
                     if joint["type"] == "prismatic":
                         for i in range(3):
                             motion[i][3] = joint["axis"][i] * q
@@ -218,15 +219,16 @@ def validate_urdf(path, *, min_hinges=1, required_joints=()):
         _, baseline = poses({})
         for joint in hinges:
             frame = baseline[joint["name"]]
-            lo, hi = joint["lower"], joint["upper"]
+            continuous = joint["type"] == "continuous"
+            lo, hi = (-math.pi, math.pi) if continuous else (joint["lower"], joint["upper"])
             report["hinges"].append(
                 {
                     "name": joint["name"],
                     "parent": joint["parent"],
                     "child": joint["child"],
                     "axis_joint": joint["axis"],
-                    "limits_rad": [lo, hi],
-                    "limits_deg": [math.degrees(lo), math.degrees(hi)],
+                    "limits_rad": None if continuous else [lo, hi],
+                    "limits_deg": None if continuous else [math.degrees(lo), math.degrees(hi)],
                     "pivot_root_m": [frame[i][3] for i in range(3)],
                     "axis_root": [
                         sum(frame[i][k] * joint["axis"][k] for k in range(3))

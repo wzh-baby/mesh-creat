@@ -1,0 +1,248 @@
+{
+  "object-01": {
+    "operator": "registered_radial_profile",
+    "source_sha256": "671755e2f801ba8fb77d382eb55888606948e70f06762de5acf22210bb5bcbb3",
+    "height_m": [
+      0.0,
+      0.002342008152455833,
+      0.005269518343025624,
+      0.009172865263785345,
+      0.014832718298886941,
+      0.020102236641912567,
+      0.02829926517550798,
+      0.03708179574721736,
+      0.04879183650949652,
+      0.06245355073215555,
+      0.07611526495481458,
+      0.09172865263785346,
+      0.10734204032089235,
+      0.12295542800393124,
+      0.13661714222659024,
+      0.14637550952848954,
+      0.1561338768303889,
+      0.1639405706719083,
+      0.1707714277832378,
+      0.17565061143418748,
+      0.17896845631683325,
+      0.18033462773909914,
+      0.182286301199479,
+      0.1865799828123147,
+      0.1918495011553403,
+      0.19516734603798608
+    ],
+    "radius_m": [
+      0.031954914063020125,
+      0.03255329559463938,
+      0.033252399969262575,
+      0.03399554936982237,
+      0.03419892076439039,
+      0.03490596728170754,
+      0.03489675511571309,
+      0.034938263584737075,
+      0.03505111746008001,
+      0.0345479959924998,
+      0.03551177094940464,
+      0.03473915029490098,
+      0.034266803619102386,
+      0.0328606879280199,
+      0.030615751683152115,
+      0.028287816732580164,
+      0.024423699012734133,
+      0.020913822268951218,
+      0.017066882683736895,
+      0.015255439673872797,
+      0.014985550224580223,
+      0.016307924769432887,
+      0.015893466083032375,
+      0.016310582907285518,
+      0.016052684904139376,
+      0.014985551915823115
+    ],
+    "observations": [
+      {
+        "camera": 0,
+        "frame": 284,
+        "role": "anchor",
+        "mask": "outputs/realsense-20261123/selected-masks/000284.png",
+        "tip_camera_m": [
+          0.1124129494906108,
+          -0.01312752276308089,
+          0.38665027613078323
+        ],
+        "axis_camera": [
+          0.04236151792763281,
+          -0.8006815886484132,
+          -0.5975905750581413
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000284.png"
+      },
+      {
+        "camera": 0,
+        "frame": 0,
+        "role": "texture",
+        "mask": "outputs/realsense-20261123/selected-masks/000000.png",
+        "tip_camera_m": [
+          -0.08812552157739491,
+          -0.031068060296632064,
+          0.40032154974103146
+        ],
+        "axis_camera": [
+          0.040389454691647994,
+          -0.802509842381781,
+          -0.5952702284089808
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000000.png"
+      },
+      {
+        "camera": 0,
+        "frame": 117,
+        "role": "texture",
+        "mask": "outputs/realsense-20261123/tracking/RGBD_0_color/masks/000117.png",
+        "tip_camera_m": [
+          -0.010072130925221535,
+          -0.10331831071516888,
+          0.31403730120985823
+        ],
+        "axis_camera": [
+          0.1281046593922568,
+          -0.7324910528421897,
+          -0.6686150265647148
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000117.png"
+      },
+      {
+        "camera": 0,
+        "frame": 132,
+        "role": "texture",
+        "mask": "outputs/realsense-20261123/tracking/RGBD_0_color/masks/000132.png",
+        "tip_camera_m": [
+          0.1220963796819427,
+          -0.04414609534317326,
+          0.36155549987018765
+        ],
+        "axis_camera": [
+          0.9695544335782307,
+          -0.08621575128222247,
+          -0.22919651951903255
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000132.png"
+      },
+      {
+        "camera": 0,
+        "frame": 147,
+        "role": "texture",
+        "mask": "outputs/realsense-20261123/tracking/RGBD_0_color/masks/000147.png",
+        "tip_camera_m": [
+          0.12154421396050775,
+          0.061501900814105524,
+          0.43150064137378624
+        ],
+        "axis_camera": [
+          0.8457238851544885,
+          0.47249783854914146,
+          0.2479856904048837
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000147.png"
+      },
+      {
+        "camera": 0,
+        "frame": 167,
+        "role": "texture",
+        "mask": "outputs/realsense-20261123/tracking/RGBD_0_color/masks/000167.png",
+        "tip_camera_m": [
+          0.14554276490250392,
+          0.009382599947477583,
+          0.3818617622951441
+        ],
+        "axis_camera": [
+          0.9785073230231807,
+          0.19019803809026936,
+          -0.07967512219395291
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000167.png"
+      },
+      {
+        "camera": 0,
+        "frame": 182,
+        "role": "texture",
+        "mask": "outputs/realsense-20261123/tracking/RGBD_0_color/masks/000182.png",
+        "tip_camera_m": [
+          0.10697663179318084,
+          -0.1007816923580949,
+          0.30232742321254746
+        ],
+        "axis_camera": [
+          0.24256275610882413,
+          -0.729100666177953,
+          -0.6399808809079816
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000182.png"
+      },
+      {
+        "camera": 0,
+        "frame": 137,
+        "role": "check",
+        "mask": "outputs/realsense-20261123/tracking/RGBD_0_color/masks/000137.png",
+        "tip_camera_m": [
+          0.10929069352970368,
+          0.008893690330828501,
+          0.4012452545371622
+        ],
+        "axis_camera": [
+          0.9101779432047619,
+          0.28911785228115355,
+          0.2966259921110796
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000137.png"
+      },
+      {
+        "camera": 0,
+        "frame": 157,
+        "role": "check",
+        "mask": "outputs/realsense-20261123/tracking/RGBD_0_color/masks/000157.png",
+        "tip_camera_m": [
+          0.11877796437895623,
+          0.05609058653604468,
+          0.4270315409532801
+        ],
+        "axis_camera": [
+          0.8488257796771089,
+          0.4732712606303158,
+          0.2356037130796963
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000157.png"
+      },
+      {
+        "camera": 0,
+        "frame": 172,
+        "role": "check",
+        "mask": "outputs/realsense-20261123/tracking/RGBD_0_color/masks/000172.png",
+        "tip_camera_m": [
+          0.14879984491270679,
+          -0.05960108794448232,
+          0.32047880351526953
+        ],
+        "axis_camera": [
+          0.8767125592709905,
+          -0.31632478095691446,
+          -0.36237235182760563
+        ],
+        "unknown_mask": "outputs/realsense-20261123/multiframe/occlusion/000172.png"
+      }
+    ],
+    "reference": {
+      "method": "shared axisymmetric per-height profile fitted to hand-censored RGB contours and calibrated RGB-D pose evidence",
+      "fit_frames": [
+        0,
+        117,
+        127,
+        132,
+        147,
+        167,
+        177,
+        182,
+        284
+      ]
+    }
+  }
+}

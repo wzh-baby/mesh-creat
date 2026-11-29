@@ -64,25 +64,37 @@ def write_json(path, value):
     os.replace(temporary, path)
 
 
-def semantic_targets(source):
+def semantic_targets(source, target_key=None):
     """Each structured role/value is a target, including repeated object classes."""
     targets = []
     with h5py.File(source, "r") as handle:
-        meta = handle["dataset/meta"]
+        meta = handle.get("dataset/meta")
+        if meta is None:
+            raise ValueError(
+                "This recording has no dataset/meta annotations. "
+                "Use asset-pipeline with the recording directly for image-based target selection."
+            )
         unknown = {
             key for key in set(meta.attrs) | set(meta) if key.endswith("种类")
         } - set(TARGET_FIELDS) - NON_TARGET_KIND_FIELDS
-        if unknown:
+        if unknown and target_key is None:
             raise ValueError(f"Unrecognized semantic kind fields: {sorted(unknown)}")
         fields = [
             field for field in TARGET_FIELDS if field in meta.attrs or field in meta
         ]
+        if target_key is not None:
+            field, sep, index_text = target_key.rpartition(":")
+            if not sep or not index_text.isdecimal() or (field not in meta.attrs and field not in meta):
+                raise ValueError(f"Invalid HDF5 target key: {target_key}")
+            fields = [field]
         for field in fields:
             raw = meta.attrs[field] if field in meta.attrs else meta[field][()]
             values = np.asarray(raw).reshape(-1)
             if not len(values):
                 raise ValueError(f"Empty target field: {field}")
             for index, value in enumerate(values):
+                if target_key is not None and f"{field}:{index}" != target_key:
+                    continue
                 name = value.decode("utf-8") if isinstance(value, bytes) else str(value)
                 name = name.strip()
                 if not name or name.lower() in ("none", "null", "无", "未知"):
@@ -124,7 +136,7 @@ def load_spec(path, source=None):
         elif not source.is_absolute():
             source = path.parent / source
         document["source"] = str(source.resolve())
-        expected = semantic_targets(source)
+        expected = semantic_targets(source, document.get("target_key"))
         actual = [
             (obj.get("target_key"), obj.get("name"), obj["object_id"])
             for obj in objects

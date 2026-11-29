@@ -183,7 +183,7 @@ class InteractionContractTests(unittest.TestCase):
             plan_path = root / "structure_plan.json"
             plan_path.write_text(json.dumps(plan))
             collision_root = root / "collision"
-            compile_collision(plan_path, collision_root)
+            compile_collision(plan_path, collision_root, mode="geometry_aligned")
             record = json.loads((collision_root / "collision_plan.json").read_text())["parts"][0]
             self.assertTrue(record["geometry_hash_matches"])
             self.assertEqual(record["source_vertices"], record["vertices"])

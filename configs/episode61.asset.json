@@ -1,0 +1,13 @@
+{
+  "source_hdf5": "../../raw-data/episode_61_095945_60_110132_glove.hdf5",
+  "target_key": "微波炉:0",
+  "output": "../outputs/microwave-61-interior",
+  "structure": {
+    "workflow": "auto",
+    "observations": "episode61.observations.json"
+  },
+  "physics": {
+    "backend": "codex",
+    "prepare_only": true
+  }
+}

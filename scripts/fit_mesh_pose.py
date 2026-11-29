@@ -18,7 +18,7 @@ from pytorch3d.renderer import (
     BlendParams,
 )
 from pytorch3d.utils import cameras_from_opencv_projection
-from check_camera_frames import camera
+from check_camera_frames import camera, read_timestamps, sync_tolerance
 from mesh_validation import mask_path
 
 
@@ -60,21 +60,15 @@ def main():
     norms = []
     reference_height = None
     indices = {}
-    timestamps = lambda s: np.loadtxt(
-        a.base / "timestamps" / f"{s}.csv",
-        delimiter=",",
-        skiprows=1,
-        dtype=np.int64,
-        ndmin=2,
-    )[:, 1]
-    time = timestamps("RGBD_0_color")[a.frame]
+    tolerance = sync_tolerance(json.loads((a.base / "audit.json").read_text()))
+    time = read_timestamps(a.base, "RGBD_0_color")[a.frame]
     for i, s in enumerate(a.fit_cameras):
         K, D, _ = camera(cal, s)
         T = np.linalg.inv(np.array(cam_to_ref[s]))
-        ts = timestamps(s)
+        ts = read_timestamps(a.base, s)
         index = int(np.argmin(abs(ts - time)))
         indices[s] = index
-        if abs(int(ts[index]) - int(time)) > 20:
+        if abs(ts[index] - time) > tolerance:
             raise ValueError(f"No synchronized frame for {s}")
         path = mask_path(a.base, s, index)
         if (

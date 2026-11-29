@@ -194,3 +194,5 @@ xatlas==0.0.9
 yacs==0.1.8
 yarl==1.25.1
 zipp==4.1.2
+
+manifold3d==3.5.5

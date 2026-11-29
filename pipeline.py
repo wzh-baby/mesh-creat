@@ -23,8 +23,8 @@ STAGES = {
     "structured-sanitizer": ("run_sanitizer_structured.py", "mesh"),
     "export-rigid": ("export_rigid.py", "mesh"),
     "preview": ("preview_mesh.py", "mesh"),
-    "compile-collision": ("compile_collision.py", "data"),
-    "collision": ("compile_collision.py", "data"),
+    "compile-collision": ("compile_collision.py", "physics"),
+    "collision": ("compile_collision.py", "physics"),
     "structure-only": ("structure_only.py", "mesh"),
     "structured": ("structure_only.py", "mesh"),
     "geometry-features": ("geometry_feature_compiler.py", "host"),
@@ -32,13 +32,14 @@ STAGES = {
     "thread-interface": ("thread_interface_compiler.py", "host"),
     "compile-thread-interface": ("thread_interface_compiler.py", "host"),
     "threaded-structure": ("run_threaded_structure.py", "host"),
-    "compile-interaction": ("compile_interaction.py", "host"),
-    "interaction": ("compile_interaction.py", "host"),
+    "compile-interaction": ("compile_interaction.py", "physics"),
+    "interaction": ("compile_interaction.py", "physics"),
     "validate-mujoco": ("validate_mujoco_interaction.py", "physics"),
     "mujoco": ("validate_mujoco_interaction.py", "physics"),
     "make-physics-config": ("make_usdcraft_physics_config.py", "data"),
     "articulate": ("run_usdcraft.py", "host"),
     "physics": ("run_physics_pipeline.py", "host"),
+    "deliver": ("asset_delivery.py", "physics"),
     "asset-pipeline": ("run_asset_pipeline.py", "host"),
 }
 
@@ -86,6 +87,9 @@ def main():
         "physics": args.python_physics,
     }[runtime]
     env = dict(os.environ)
+    if args.stage == "export-rigid":
+        from scripts.sam3d_common import mesh_library_environment
+        env = mesh_library_environment(env)
     # Open3D is loaded by the geometry-quality gate. On this host the Conda
     # runtime ships an older libstdc++ than Open3D needs, so the normal
     # pipeline entry point must preload the system library itself.
@@ -111,7 +115,7 @@ def main():
     return subprocess.call(
         [str(python.absolute()), str(ROOT / "scripts" / script), *stage_arguments],
         env=env,
-        cwd=ROOT,
+        cwd=None if args.stage in {"asset-pipeline", "deliver"} else ROOT,
     )
 
 

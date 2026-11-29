@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from compile_collision import compile_collision
+from compile_collision import compile_collision, digest
 from interaction_contract import InteractionContractError, load_and_normalize
 
 
@@ -37,7 +37,7 @@ def _run_mujoco(plan, collision, report, python, steps):
     return json.loads(report.read_text())
 
 
-def compile_interaction(structure_plan, output, *, mujoco_python=None, skip_mujoco=False, steps=1200):
+def compile_interaction(structure_plan, output, *, mujoco_python=None, skip_mujoco=False, steps=1200, collision_mode="adaptive"):
     structure_plan = Path(structure_plan).resolve()
     output = Path(output).resolve()
     if output.exists():
@@ -55,7 +55,7 @@ def compile_interaction(structure_plan, output, *, mujoco_python=None, skip_mujo
         temporary = Path(temporary)
         collision = temporary / "collision"
         try:
-            compile_collision(structure_plan, collision, mode="geometry_aligned")
+            compile_collision(structure_plan, collision, mode=collision_mode)
         except Exception as exc:
             output.mkdir()
             _write(output / "interaction_validation.json", {
@@ -80,6 +80,8 @@ def compile_interaction(structure_plan, output, *, mujoco_python=None, skip_mujo
             "structure_plan": str(structure_plan),
             "contract": contract,
             "collision": "collision",
+            "collision_mode": collision_mode,
+            "collision_plan_sha256": digest(collision / "collision_plan.json"),
             "validation": "interaction_validation.json",
             "physics_scope": "USDCraft estimates mass, inertia, friction, and contact parameters only",
         }
@@ -96,9 +98,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--mujoco-python", type=Path)
     parser.add_argument("--skip-mujoco", action="store_true", help="Only compile the contract for debugging; never marks the asset ready")
+    parser.add_argument("--collision-mode", choices=("adaptive", "geometry_aligned"), default="adaptive")
     parser.add_argument("--steps", type=int, default=1200)
     args = parser.parse_args()
-    output, ready = compile_interaction(args.structure_plan, args.output, mujoco_python=args.mujoco_python, skip_mujoco=args.skip_mujoco, steps=args.steps)
+    output, ready = compile_interaction(args.structure_plan, args.output, mujoco_python=args.mujoco_python, skip_mujoco=args.skip_mujoco, steps=args.steps, collision_mode=args.collision_mode)
     print(output)
     if not ready:
         report = output / "interaction_validation.json"

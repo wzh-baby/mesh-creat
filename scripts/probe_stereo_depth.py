@@ -16,7 +16,7 @@ import h5py
 import numpy as np
 from PIL import Image
 
-from inspect_episode import dump, sheet
+from inspect_episode import dump, read_json_dataset, sheet
 
 
 def decode(path, indices):
@@ -172,6 +172,8 @@ def main():
         "method_reference": "https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html",
         "cameras": {},
     }
+    audit_path = args.episode / "audit.json"
+    streams = json.loads(audit_path.read_text())["streams"] if audit_path.is_file() else {}
     all_previews = []
     with h5py.File(args.source, "r") as f:
         for cam in dict.fromkeys(args.cameras):
@@ -207,9 +209,9 @@ def main():
                     "sync_delta_ms": delta.tolist(),
                 }
                 wanted = idx[sorted(set(indices + probes))]
-                images[name] = decode(
-                    args.episode / "videos" / f"{cam}_{name}.mkv", wanted
-                )
+                stream_name = f"{cam}_{name}"
+                path = streams.get(stream_name, {}).get("video", args.episode / "videos" / f"{stream_name}.mkv")
+                images[name] = decode(path, wanted)
             # Repeated stereo timestamps cannot identify a unique pair. Keep the raw
             # arrays intact and exclude those reference frames from all estimates.
             indices = [i for i in indices if not ambiguous_reference[i]]
@@ -225,7 +227,7 @@ def main():
                 },
             )
             c["left_to_color"] = np.asarray(
-                json.loads(g["inner_extrinsic"][0])["left_to_color"], dtype=float
+                read_json_dataset(g["inner_extrinsic"])["left_to_color"], dtype=float
             )
             dump(folder / "input_calibration.json", c)
             try:
@@ -294,7 +296,7 @@ def main():
                     positive = depth[depth > 0]
                     stats = {
                         "frame_index": i,
-                        "timestamp": int(ref[i]),
+                        "timestamp": ref[i].item(),
                         "color_valid_fraction": float(np.mean(depth > 0)),
                         "stereo_valid_fraction": float(np.mean(valid)),
                         "depth_p10_p50_p90_assumed_m": (

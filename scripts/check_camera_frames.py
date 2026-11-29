@@ -1,12 +1,31 @@
 """Test stored camera transform conventions using independent image correspondences."""
 
-from tracking_spec import FIXED_CAMERAS
-
-import argparse, json
+import argparse
+import json
 from pathlib import Path
-import cv2, numpy as np
+
+import cv2
+import numpy as np
+from tracking_spec import FIXED_CAMERAS, POLICY
 
 cv2.setNumThreads(4)
+
+
+def fixed_streams(audit, additional=()):
+    names = (*audit.get("rig_color_streams", FIXED_CAMERAS), *additional)
+    return [name for name in dict.fromkeys(names) if name in audit["streams"]]
+
+
+def read_timestamps(base, stream):
+    return np.loadtxt(
+        base / "timestamps" / f"{stream}.csv", delimiter=",", skiprows=1,
+        usecols=1, ndmin=1, dtype=np.float64,
+    )
+
+
+def sync_tolerance(audit):
+    sync = audit["synchronization"]
+    return sync.get("tolerance_ms", sync.get("provisional_tolerance_ms", 20))
 
 
 def read_frame(base, stream, index, audit):
@@ -48,6 +67,8 @@ def features(image):
 
 
 def matches(a, b):
+    if any(item[1] is None or len(item[1]) < 2 for item in (a,b)):
+        return np.empty((0,2)), np.empty((0,2))
     bf = cv2.BFMatcher()
     ab = {
         m.queryIdx: m.trainIdx
@@ -82,41 +103,63 @@ def main():
     p = argparse.ArgumentParser(__doc__)
     p.add_argument("base", type=Path)
     p.add_argument("--frames", type=int, nargs="+", default=[45, 180])
+    p.add_argument("--additional-cameras", nargs="+", default=[])
     a = p.parse_args()
     base = a.base
     audit = json.loads((base / "audit.json").read_text())
     cal = json.loads((base / "calibration.json").read_text())
-    streams = list(FIXED_CAMERAS)
-    ts = {
-        s: np.loadtxt(
-            base / "timestamps" / f"{s}.csv", delimiter=",", skiprows=1, dtype=np.int64
-        )[:, 1]
-        for s in streams
-    }
+    excluded = set(POLICY["excluded_cameras"])
+    for name in a.additional_cameras:
+        if name in excluded or not name.startswith("RGB_Camera") or name not in audit["streams"]:
+            p.error(f"Unsupported additional fixed camera: {name}")
+    streams = fixed_streams(audit, a.additional_cameras)
+    if not streams or streams[0] != FIXED_CAMERAS[0]:
+        raise ValueError("Missing calibration reference camera")
+    ts = {s: read_timestamps(base, s) for s in streams}
+    tolerance = sync_tolerance(audit)
     pairs = {s: [] for s in streams[1:]}
+    bridge_pairs = {s: [] for s in a.additional_cameras}
     for ref in a.frames:
+        if not 0 <= ref < len(ts[streams[0]]):
+            continue
         f0 = features(read_frame(base, streams[0], ref, audit))
         t = ts[streams[0]][ref]
+        decoded = {}
         for s in streams[1:]:
             idx = int(np.argmin(abs(ts[s] - t)))
-            delta = int(ts[s][idx] - t)
-            if abs(delta) > 20:
+            delta = float(ts[s][idx] - t)
+            if abs(delta) > tolerance:
                 continue
-            xy0, xy1 = matches(f0, features(read_frame(base, s, idx, audit)))
+            decoded[s] = (idx, delta, features(read_frame(base, s, idx, audit)))
+            xy0, xy1 = matches(f0, decoded[s][2])
+            if not len(xy0):
+                continue
             pairs[s].append(
-                dict(reference_frame=ref, frame=idx, delta_ms=delta, p=xy0, q=xy1)
+                {"reference_frame": ref, "frame": idx, "delta_ms": delta, "p": xy0, "q": xy1}
             )
+        if a.additional_cameras and "RGB_Camera0" in decoded:
+            bridge_features = decoded["RGB_Camera0"][2]
+            for s in set(a.additional_cameras) & decoded.keys():
+                idx, delta, image_features = decoded[s]
+                xy0, xy1 = matches(bridge_features, image_features)
+                if len(xy0):
+                    bridge_pairs[s].append(
+                        {"reference_frame": ref, "frame": idx, "delta_ms": delta, "p": xy0, "q": xy1}
+                    )
     K0, D0, _ = camera(cal, streams[0])
     results = {}
     selected = {"RGBD_0_color": np.eye(4)}
     for s in streams[1:]:
         K, D, c = camera(cal, s)
+        if (not pairs[s] and not bridge_pairs.get(s)) or "extrinsics" not in c:
+            results[s] = {"image_consistent": False, "reason": "missing calibration or synchronized matches"}
+            continue
         raw = np.array(c["extrinsics"]["value"], float)
         candidates = {
             "stored_cam_to_RGBD0": raw,
             "inverse_stored_cam_to_RGBD0": np.linalg.inv(raw),
         }
-        if s in ["RGB_Camera1", "RGB_Camera2"]:
+        if s in ["RGB_Camera1", "RGB_Camera2"] and results.get("RGB_Camera0", {}).get("image_consistent"):
             bridge = selected["RGB_Camera0"]
             candidates.update(
                 {
@@ -127,10 +170,10 @@ def main():
                 }
             )
         scores = []
-        for label, T in candidates.items():
+        def score(label, T, records_to_check, source_k, source_d, target_k, target_d):
             records = []
-            for pair in pairs[s]:
-                e = epipolar(pair["p"], pair["q"], K0, D0, K, D, T)
+            for pair in records_to_check:
+                e = epipolar(pair["p"], pair["q"], source_k, source_d, target_k, target_d, T)
                 records.append(
                     {
                         "reference_frame": pair["reference_frame"],
@@ -142,22 +185,55 @@ def main():
                         "fraction_within_5px": float(np.mean(e < 5)),
                     }
                 )
-            scores.append(
-                {
-                    "candidate": label,
-                    "records": records,
-                    "median_score_px": float(
-                        np.median([r["median_epipolar_px"] for r in records])
-                    ),
-                }
+            return {
+                "candidate": label,
+                "records": records,
+                "median_score_px": float(np.median([r["median_epipolar_px"] for r in records])),
+            }
+
+        def passes(result, minimum_frames=1):
+            return (
+                len(result["records"]) >= minimum_frames
+                and result["median_score_px"] < 3
+                and all(r["matches"] >= 20 for r in result["records"])
             )
-        best = min(scores, key=lambda r: r["median_score_px"])
+
+        scores = (
+            [score(label, matrix, pairs[s], K0, D0, K, D) for label, matrix in candidates.items()]
+            if pairs[s] else []
+        )
+        best = min(
+            scores, key=lambda r: r["median_score_px"],
+            default={"candidate": "stored_cam_to_RGBD0", "median_score_px": float("inf"), "records": []},
+        )
+        basis = streams[0]
+        if (
+            not passes(best)
+            and len(bridge_pairs.get(s, ())) >= 2
+            and results.get("RGB_Camera0", {}).get("image_consistent")
+        ):
+            bridge_camera = "RGB_Camera0"
+            bridge_k, bridge_d, _ = camera(cal, bridge_camera)
+            relative = np.linalg.inv(selected[bridge_camera])
+            alternatives = {
+                f"RGB0_verified_{label}": matrix for label, matrix in candidates.items()
+            }
+            based_on_bridge = [
+                score(label, relative @ matrix, bridge_pairs[s], bridge_k, bridge_d, K, D)
+                for label, matrix in alternatives.items()
+            ]
+            scores.extend(based_on_bridge)
+            bridge_best = min(based_on_bridge, key=lambda item: item["median_score_px"])
+            if passes(bridge_best, minimum_frames=2):
+                best = bridge_best
+                basis = bridge_camera
+                candidates.update(alternatives)
         selected[s] = candidates[best["candidate"]]
         results[s] = {
             "selected_convention": best["candidate"],
             "camera_to_RGBD0": selected[s].tolist(),
-            "image_consistent": best["median_score_px"] < 3
-            and all(r["matches"] >= 20 for r in best["records"]),
+            "image_consistent": passes(best),
+            "verification_camera": basis,
             "candidates": scores,
         }
         print(s, best, flush=True)

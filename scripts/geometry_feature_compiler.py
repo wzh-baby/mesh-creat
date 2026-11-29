@@ -290,7 +290,10 @@ def validate_feature(feature, part_names):
                 f"Feature {feature_id} requires motion_type='revolute' or 'prismatic'"
             )
         limits = feature.get("limits", feature.get("range"))
-        if motion_type == "revolute":
+        if kind == "knob":
+            if motion_type != "revolute":
+                raise FeatureCompileError("A rotary knob requires revolute motion")
+        elif motion_type == "revolute":
             if not isinstance(limits, (list, tuple)) or len(limits) != 2:
                 raise FeatureCompileError(f"Feature {feature_id} revolute motion requires limits")
             lower = _finite_number(limits[0], "limits[0]")
@@ -361,7 +364,9 @@ def _relation(feature):
             motion_type = "revolute" if kind in {"rocker", "knob"} else "prismatic"
         relation.update({"type": motion_type})
         limits = feature.get("limits", feature.get("range"))
-        if limits is not None:
+        if kind == "knob":
+            relation["continuous"] = True
+        elif limits is not None:
             relation["limits"] = list(limits)
         if motion_type == "prismatic":
             relation["travel_m"] = float(feature.get("travel_m", feature.get("stroke_m", 0.0)))
@@ -477,6 +482,10 @@ def compile_features(features: Iterable[dict] | None, part_names: Iterable[str])
                   "mesh_faces": int(len(mesh.faces)), "source": raw.get("source", "hypothesis"),
                   "watertight": bool(mesh.is_watertight),
                   "finite_geometry": bool(np.isfinite(mesh.vertices).all())}
+        if raw["kind"] == "knob":
+            record["continuous"] = True
+            for key in ("limits", "range", "lower", "upper"):
+                record.pop(key, None)
         if raw["kind"] in {"thread", "screw"}:
             record["crest_radius_m"] = float(raw["radius_m"]) + float(
                 raw.get("ridge_height_m", raw["pitch_m"] * 0.22)

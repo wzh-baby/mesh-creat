@@ -49,7 +49,7 @@ def prepare_proxy_visuals(config, base, proxies):
     source_path = Path(config["source_mesh"])
     if not source_path.is_absolute():
         source_path = (base / source_path).resolve()
-    source_scene = trimesh.load_scene(source_path, process=False)
+    source_scene = trimesh.load(source_path, force="scene", process=False)
     source_surface = SourceSurface(source_scene.dump())
     asset_to_source = np.linalg.inv(matrix(config.get("source_to_asset", np.eye(4).tolist())))
     meshes, labels, provenance = [], [], []
@@ -80,9 +80,9 @@ def assemble_structural_scene(config, base, output, source_path):
     structure_path = Path(config["structure_mesh"])
     if not structure_path.is_absolute():
         structure_path = (base / structure_path).resolve()
-    source_scene = trimesh.load_scene(source_path, process=False)
+    source_scene = trimesh.load(source_path, force="scene", process=False)
     source_surface = SourceSurface(source_scene.dump())
-    structure = trimesh.load_scene(structure_path, process=False)
+    structure = trimesh.load(structure_path, force="scene", process=False)
     structure_to_asset = matrix(config["structure_to_asset"])
     structure.apply_transform(structure_to_asset)
     apply_scene_corrections(config, structure)
@@ -205,6 +205,36 @@ def _relative_joints(config):
     return result
 
 
+def assign_rotary_controls(config, compilation, proxies):
+    """Give an additive control its own rotating link when its owner is the housing."""
+    by_name = {part["name"]: part for part in config["parts"]}
+    for feature in compilation.features:
+        if feature["kind"] != "knob" or feature.get("mate_part") or feature.get("other_part"):
+            continue
+        owner = feature["part"]
+        joint = next((j for j in config.get("joints", []) if j["child"] == owner and j["type"] == "revolute"), None)
+        if joint and (owner == feature["id"] or joint.get("feature_id") == feature["id"]):
+            feature["mate_part"] = joint["parent"]
+        else:
+            name = feature["id"] if feature["id"] not in by_name else feature["id"] + "_control"
+            if name in by_name:
+                raise ValueError(f"Ambiguous rotary control part {name}")
+            part = dict(name=name, rest_transform=by_name[owner]["rest_transform"], evidence=feature["evidence"])
+            config["parts"].append(part)
+            by_name[name] = part
+            mesh = compilation.fragments[feature["id"]]
+            compilation.meshes[owner].remove(mesh)
+            compilation.meshes[name] = [mesh]
+            if proxies:
+                proxy = mesh.copy()
+                proxy.apply_transform(matrix(part["rest_transform"]))
+                proxies[name] = [proxy]
+            feature.update(part=name, mate_part=owner)
+        for relation in compilation.relations:
+            if relation["feature_id"] == feature["id"]:
+                relation.update(part=feature["part"], mate_part=feature["mate_part"])
+
+
 def _face_ownership_report(mesh, labels, parts):
     """Record lossless ownership of the original whole-object triangles."""
     labels = np.asarray(labels, dtype=np.int64)
@@ -318,6 +348,7 @@ def build(config_path, override=None):
     # features are added in the owning part's local frame, then transformed to
     # the assembled asset frame.  This keeps the feature compiler independent
     # of any object-specific script.
+    assign_rotary_controls(config, feature_compilation, proxies)
     feature_world, feature_labels = [], []
     part_indices = {part["name"]: index for index, part in enumerate(config["parts"])}
     for part in config["parts"]:
@@ -362,7 +393,7 @@ def build(config_path, override=None):
         source_has_texture = False
         if source_path.is_file():
             shutil.copyfile(source_path, work / "whole_source.glb")
-            source_scene = trimesh.load_scene(source_path, process=False)
+            source_scene = trimesh.load(source_path, force="scene", process=False)
             source_meshes = source_scene.dump()
             source_has_texture = any(mesh.visual.kind == "texture" for mesh in source_meshes)
             appearance_surface = SourceSurface(source_meshes)
@@ -461,6 +492,9 @@ def build(config_path, override=None):
                 joint["evidence"] = relation.get("evidence_frames", [])
             if "limits" not in joint and "lower" in joint and "upper" in joint:
                 joint["limits"] = [joint["lower"], joint["upper"]]
+        from interaction_contract import _promote_feature_relations
+        knobs = [f for f in feature_plan["features"] if f["kind"] == "knob"]
+        joints = _promote_feature_relations({**config, "features": knobs}, joints)
         plan = {
             "schema_version": 1,
             "mode": "structure_only",
@@ -503,7 +537,8 @@ def build(config_path, override=None):
         assembled_scene = assemble_structural_scene(config, base, work, source_path) if (
             config.get("structure_mesh") and source_path.is_file()
         ) else None
-        plan["assembled_visual"] = None if assembled_scene is None else assembled_scene.name
+        if assembled_scene is not None:
+            plan["assembled_visual"] = assembled_scene.name
         plan["topology_source"] = config.get("topology_source", "whole_mesh_partition")
         plan["appearance_source"] = "whole_sam3d_surface"
         plan["source_hdf5"] = config.get("source_hdf5")
@@ -516,7 +551,7 @@ def build(config_path, override=None):
             "appearance_mode": appearance_mode(config),
             "appearance_source": "whole_sam3d_surface",
             "topology_source": config.get("topology_source", "whole_mesh_partition"),
-            "assembled_visual": None if assembled_scene is None else assembled_scene.name,
+            "assembled_visual": plan["assembled_visual"],
             "whole_source_preserved": bool((work / "whole_source.glb").is_file()),
             "face_ownership_status": ownership["status"],
             "texture_status": texture_manifest["status"],

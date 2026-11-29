@@ -1,6 +1,6 @@
 """Project one fixed mesh into synchronized cameras with explicit pose provenance."""
 
-from tracking_spec import FIXED_CAMERAS
+from check_camera_frames import fixed_streams, read_timestamps, sync_tolerance
 
 import argparse, json, csv
 from pathlib import Path
@@ -24,18 +24,13 @@ cam_to_ref = json.loads(
 conventions = json.loads(
     (base / "cross_camera_calibration/transform_convention_check.json").read_text()
 )
-fixed_cameras = config.get("cameras", FIXED_CAMERAS)
-if any(s not in FIXED_CAMERAS for s in fixed_cameras):
+available = fixed_streams(audit)
+fixed_cameras = config.get("cameras", available)
+if any(s not in available for s in fixed_cameras):
     raise ValueError("Projection requires fixed cameras")
 streams = [s for s in fixed_cameras if s in audit["streams"]]
 ts = {
-    s: np.loadtxt(
-        base / "timestamps" / f"{s}.csv",
-        delimiter=",",
-        skiprows=1,
-        dtype=np.int64,
-        ndmin=2,
-    )[:, 1]
+    s: read_timestamps(base, s)
     for s in dict.fromkeys(["RGBD_0_color", *streams])
 }
 raster = Rasterizer(config["mesh"], config.get("mesh_scale", 1.0))
@@ -52,20 +47,20 @@ for case in config["cases"]:
         )
     for s in streams:
         index = int(np.argmin(abs(ts[s] - time)))
-        delta = int(ts[s][index] - time)
+        delta = float(ts[s][index] - time)
         record = {
             "object": config["object"],
             "camera": s,
             "reference_frame": ref,
             "frame": index,
-            "timestamp_ms": int(ts[s][index]),
+            "timestamp_ms": float(ts[s][index]),
             "delta_ms": delta,
             "role": case["role"],
             "pose_source": case["pose_source"],
             "mesh": config["mesh"],
         }
-        if abs(delta) > 20:
-            record["status"] = "no_frame_within_20ms"
+        if abs(delta) > sync_tolerance(audit):
+            record["status"] = f"no_frame_within_{sync_tolerance(audit):g}ms"
             records.append(record)
             continue
         path = mask_path(base, s, index)

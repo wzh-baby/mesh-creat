@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
+from rigid_physics_plan import PHYSICS_PLAN_MODES, RIGID_PLAN_MODE
+
 
 class InteractionContractError(ValueError):
     """Raised when an interactive asset cannot be proven geometrically safe."""
@@ -91,9 +93,10 @@ def _motion_contract(joint, parent_mesh, child_mesh, parent_transform, child_tra
     origin = np.asarray(joint.get("origin", [0, 0, 0]), dtype=float)
     if origin.shape != (3,) or not np.isfinite(origin).all():
         raise InteractionContractError(f"{name}.origin must be a finite 3-vector")
-    lower, upper = (_finite(limits[0], f"{name}.limits[0]"), _finite(limits[1], f"{name}.limits[1]"))
-    if upper <= lower:
-        raise InteractionContractError(f"{name}.limits must have positive range")
+    if limits is not None:
+        lower, upper = (_finite(limits[0], f"{name}.limits[0]"), _finite(limits[1], f"{name}.limits[1]"))
+        if upper <= lower:
+            raise InteractionContractError(f"{name}.limits must have positive range")
     parent_world = trimesh.transform_points(parent_mesh.vertices, parent_transform)
     child_world = trimesh.transform_points(child_mesh.vertices, child_transform)
     if len(child_world) == 0:
@@ -104,7 +107,7 @@ def _motion_contract(joint, parent_mesh, child_mesh, parent_transform, child_tra
     if not np.isfinite(radial).all() or float(np.max(radial)) < 1e-8:
         raise InteractionContractError(f"{name}.AXIS_MISSES_MOVING_PART: child has no radial extent around axis")
     relation = {
-        "limits": [lower, upper],
+        **({"limits":[lower,upper]} if limits is not None else {"continuous":True}),
         "origin": origin.tolist(),
         "axis": axis.tolist(),
         "moving_axial_range_m": [float(axial.min()), float(axial.max())],
@@ -117,7 +120,8 @@ def _motion_contract(joint, parent_mesh, child_mesh, parent_transform, child_tra
         relation["travel_m"] = travel
         relation["swept_axial_range_m"] = [float(axial.min() + lower), float(axial.max() + upper)]
     else:
-        relation["angle_range_rad"] = upper - lower
+        if limits is not None:
+            relation["angle_range_rad"] = upper - lower
         relation["swept_radius_m"] = float(np.max(radial))
     return relation
 
@@ -253,12 +257,18 @@ def _promote_feature_relations(plan, joints):
     existing |= {(b, a) for a, b in list(existing)}
     root = plan.get("root")
     parts = {part.get("name") for part in plan.get("parts", [])}
-    promoted = list(joints)
+    promoted = [dict(j) if isinstance(j,dict) else j for j in joints]
     for feature in plan.get("features", []) or []:
         if not isinstance(feature, dict) or feature.get("kind") not in {"thread", "screw", "hinge", "slider", "guide", "button", "rocker", "knob"}:
             continue
         part = feature.get("part")
         mate = feature.get("mate_part", feature.get("other_part"))
+        if feature["kind"]=="knob" and (part,mate) in existing:
+            for j in promoted:
+                if {j["parent"],j["child"]}=={part,mate} and j["type"]=="revolute":
+                    j["continuous"]=True
+                    for key in ("limits", "range", "lower", "upper"):
+                        j.pop(key, None)
         if part not in parts or mate not in parts or part == mate or (part, mate) in existing:
             continue
         if root == part:
@@ -281,7 +291,14 @@ def _promote_feature_relations(plan, joints):
             "evidence": feature.get("evidence", []),
             "source": "feature_auto_promotion",
         }
-        if relation_type == "screw":
+        if kind=="knob":
+            owner = next(p for p in plan["parts"] if p["name"] == part)
+            transform = np.asarray(owner.get("rest_transform", np.eye(4)), dtype=float)
+            joint["axis"] = (transform[:3,:3] @ np.asarray(joint["axis"])).tolist()
+            joint["origin"] = trimesh.transform_points([joint["origin"]],transform)[0].tolist()
+            joint["joint_frame"] = "asset"
+            joint["continuous"]=True
+        elif relation_type == "screw":
             joint["pitch_m"] = feature.get("pitch_m")
             joint["turns"] = feature.get("turns")
         else:
@@ -320,11 +337,13 @@ def normalize_contract(plan, base, *, tolerances=None):
     The returned object is deterministic and suitable for collision compilation,
     MuJoCo validation, and the physics-only USDCraft handoff.
     """
-    if not isinstance(plan, dict) or plan.get("mode") != "structure_only":
-        raise InteractionContractError("STRUCTURE_PLAN_REQUIRED: expected mode=structure_only")
+    if not isinstance(plan, dict) or plan.get("mode") not in PHYSICS_PLAN_MODES:
+        raise InteractionContractError("PHYSICS_PLAN_REQUIRED: expected structure_only or rigid_mesh")
     parts = plan.get("parts")
     if not isinstance(parts, list) or not parts:
         raise InteractionContractError("NO_PARTS: structure plan has no parts")
+    if plan["mode"] == RIGID_PLAN_MODE and (len(parts) != 1 or plan.get("joints") != [] or plan.get("features")):
+        raise InteractionContractError("RIGID_PLAN_INVALID: expected one rigid body and zero joint declarations")
     names = [part.get("name") for part in parts]
     if len(set(names)) != len(names) or any(not isinstance(name, str) or not name for name in names):
         raise InteractionContractError("INVALID_PART_GRAPH: parts require unique names")
@@ -381,6 +400,8 @@ def normalize_contract(plan, base, *, tolerances=None):
                 checks.append({"code": "INVALID_JOINT_AXIS", "joint": name, "reason": str(exc)})
                 axis = None
             relation = {"name": name, "parent": parent, "child": child, "type": kind, "evidence": evidence or [], "source": joint.get("source", "explicit_joint")}
+            if joint.get("joint_frame") == "asset":
+                relation["joint_frame"] = "asset"
             if axis is not None:
                 relation["axis"] = axis.tolist()
             if "origin" in joint:
@@ -397,12 +418,18 @@ def normalize_contract(plan, base, *, tolerances=None):
                     checks.append({"code": str(exc).split(":", 1)[0], "joint": name, "reason": str(exc)})
             elif kind in {"revolute", "prismatic"}:
                 limits = joint.get("limits", joint.get("range"))
-                if limits is None or not isinstance(limits, (list, tuple)) or len(limits) != 2:
+                continuous = joint.get("continuous", False)
+                if continuous and (kind != "revolute" or limits is not None or any(k in joint for k in ("lower", "upper"))):
+                    checks.append({"code":"INVALID_CONTINUOUS_JOINT","joint":name})
+                elif not continuous and (not isinstance(limits,(list,tuple)) or len(limits)!=2):
                     checks.append({"code": "MISSING_MOTION_LIMITS", "joint": name})
                 else:
                     try:
                         if parent not in meshes or child not in meshes:
-                            relation["limits"] = [_finite(limits[0], f"{name}.limits[0]"), _finite(limits[1], f"{name}.limits[1]")]
+                            if continuous:
+                                relation["continuous"] = True
+                            else:
+                                relation["limits"] = [_finite(limits[0], f"{name}.limits[0]"), _finite(limits[1], f"{name}.limits[1]")]
                             normalized.append(relation)
                             continue
                         relation.update(_motion_contract(
@@ -442,7 +469,7 @@ def normalize_contract(plan, base, *, tolerances=None):
         "parts": [{"name": p["name"], "visual": p["visual"]} for p in parts],
         "relations": normalized,
         "tolerances": tolerances,
-        "source_mode": "sam3d_visual_plus_parameterized_interface",
+        "source_mode": RIGID_PLAN_MODE if plan["mode"] == RIGID_PLAN_MODE else "sam3d_visual_plus_parameterized_interface",
         "collision_policy": "exact_visual_geometry",
         "physics_scope": "USDCraft estimates mass, inertia, friction, and contact parameters downstream",
     }

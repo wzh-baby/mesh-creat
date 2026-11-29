@@ -17,10 +17,13 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+from codex_worker import require_codex_backend, worker_environment
 from export_object_textures import has_texture_candidates
 from observe_functional_geometry import guidance as functional_guidance
 from observe_functional_geometry import load_requirements
+from rigid_physics_plan import PHYSICS_PLAN_MODES, RIGID_PLAN_MODE
 from validate_hinges import validate_urdf
 from validate_physics import (
     author_physics_guidance,
@@ -101,6 +104,7 @@ def build_plan(config_path, *, workspace=ROOT):
         },
         "config",
     )
+    require_codex_backend(config.get("backend", "codex"))
     for key in ("source_mesh", "image", "output"):
         if key not in config:
             raise ValueError(f"Missing config field: {key}")
@@ -121,8 +125,15 @@ def build_plan(config_path, *, workspace=ROOT):
         if not structure_plan_path.is_file():
             raise ValueError(f"Missing structure_plan: {structure_plan_path}")
         structure_plan = json.loads(structure_plan_path.read_text())
-        if structure_plan.get("mode") != "structure_only" or not structure_plan.get("physics_pending"):
-            raise ValueError("structure_plan must be a pending structure-only handoff")
+        if structure_plan.get("mode") not in PHYSICS_PLAN_MODES or not structure_plan.get("physics_pending"):
+            raise ValueError("Expected a pending structure or rigid mesh physics plan")
+    rigid = bool(structure_plan and structure_plan["mode"] == RIGID_PLAN_MODE)
+    if rigid:
+        source_mesh = paths["source_mesh"]
+        if (source_mesh != resolve(structure_plan_path.parent, structure_plan["assembled_visual"])
+                or not source_mesh.is_file()
+                or sha256(source_mesh) != structure_plan.get("source_mesh_sha256")):
+            raise ValueError("Rigid source mesh changed after physics preparation")
     if physics_only and structure_plan is None:
         raise ValueError("physics_only requires structure_plan")
     interaction_manifest_path = None
@@ -158,9 +169,6 @@ def build_plan(config_path, *, workspace=ROOT):
         raise ValueError("Unsupported source_mesh extension")
     if paths["image"].suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
         raise ValueError("image must be PNG, JPEG or WebP")
-    backend = config.get("backend", "provider")
-    if backend not in {"provider", "codex"}:
-        raise ValueError("backend must be provider or codex")
     frame = config.get("frame", {})
     check_keys(frame, {"up_axis", "front_axis", "meters_per_unit"}, "frame")
     for key in ("up_axis", "front_axis"):
@@ -185,9 +193,6 @@ def build_plan(config_path, *, workspace=ROOT):
             "label",
             "model",
             "reasoning",
-            "api_style",
-            "timeout",
-            "max_turns",
             "mesh_cleanup",
             "image_observation",
             "keep_workspace",
@@ -202,26 +207,8 @@ def build_plan(config_path, *, workspace=ROOT):
             not isinstance(options[key], str) or not options[key].strip()
         ):
             raise ValueError(f"{key} must be a non-empty string")
-    if "api_style" in options and options["api_style"] not in {
-        "responses",
-        "chat-completions",
-    }:
-        raise ValueError("Unsupported api_style")
-    if "max_turns" in options and (
-        type(options["max_turns"]) is not int or not 1 <= options["max_turns"] <= 200
-    ):
-        raise ValueError("max_turns must be an integer in [1, 200]")
-    if "timeout" in options and (
-        type(options["timeout"]) not in {int, float}
-        or not math.isfinite(options["timeout"])
-        or options["timeout"] <= 0
-    ):
-        raise ValueError("timeout must be finite and positive")
-    if backend == "codex":
-        if set(options) & {"api_style", "timeout", "max_turns"}:
-            raise ValueError("Codex does not accept Provider-only runtime options")
-        if ("model" in options) != ("reasoning" in options):
-            raise ValueError("Codex model and reasoning overrides must be paired")
+    if ("model" in options) != ("reasoning" in options):
+        raise ValueError("Codex model and reasoning overrides must be paired")
     check_keys(
         config.get("validation", {}),
         {"min_hinges", "required_joints", "allow_unobserved_structure"},
@@ -273,13 +260,16 @@ def build_plan(config_path, *, workspace=ROOT):
         ]
         options["guidance"] = (
             options.get("guidance", "")
-            + "\n\nSTRUCTURE-ONLY HANDOFF. Preserve the supplied visual mesh, part inventory, "
+            + ("\n\nRIGID MESH HANDOFF. " if rigid else "\n\nSTRUCTURE-ONLY HANDOFF. ")
+            + "Preserve the supplied visual mesh, part inventory, "
             "part transforms and joint relations. Do not reconstruct, repartition, "
             "smooth, or replace visual geometry. The downstream task is physical "
             "property estimation and asset compilation only. Parts="
             + json.dumps(parts, ensure_ascii=False)
             + " joints="
             + json.dumps(joints, ensure_ascii=False)
+            + ". Export these revolute joints as unlimited (URDF continuous, USD without angular stops): "
+            + json.dumps([j["name"] for j in structure_plan.get("joints",[]) if j.get("continuous")])
         ).strip()
         if physics_only:
             # Prevent a second visual/geometry pass inside the physics stage.
@@ -307,7 +297,7 @@ def build_plan(config_path, *, workspace=ROOT):
         str(repo / ".venv/bin/python"),
         "-m",
         "usdcraft.cli",
-        "reconstruction" if backend == "provider" else "reconstruction-codex",
+        "reconstruction-codex",
         str(paths["source_mesh"]),
         "--image",
         str(paths["image"]),
@@ -324,9 +314,7 @@ def build_plan(config_path, *, workspace=ROOT):
                 command.append(flag)
         else:
             # The equals form also accepts negative axis tokens without shell quoting.
-            text = str(value)
-            if backend == "codex":
-                text = " ".join(text.split())
+            text = " ".join(str(value).split())
             command.append(f"{flag}={text}")
     missing = [
         str(paths[key])
@@ -343,7 +331,7 @@ def build_plan(config_path, *, workspace=ROOT):
         "config": str(config_path),
         **{key: str(value) for key, value in paths.items()},
         "repo": str(repo),
-        "backend": backend,
+        "backend": "codex",
         "command": command,
         "validation": validation,
         "physics": physics,
@@ -359,24 +347,15 @@ def build_plan(config_path, *, workspace=ROOT):
         "interaction_manifest": str(interaction_manifest_path) if interaction_manifest_path else None,
         "interaction_manifest_sha256": sha256(interaction_manifest_path) if interaction_manifest_path else None,
         "physics_only": physics_only,
+        "rigid": rigid,
         "functional_requirements": str(functional_path) if functional_path else None,
         "functional_requirements_sha256": functional_hash,
         "structure_profile": structure_profile,
-        "observation_model": (
-            options.get("model")
-            if backend == "codex" and options.get("model")
-            else observation.get("model")
-            if observation and observation.get("model") != "CLI default"
-            else None
+        "observation_model": options.get("model") or (
+            observation.get("model") if observation and observation.get("model") != "CLI default" else None
         ),
-        "observation_reasoning": (
-            options.get("reasoning")
-            if backend == "codex" and options.get("reasoning")
-            else observation.get("reasoning")
-            if observation and observation.get("reasoning") not in {None, "CLI default"}
-            else options.get("reasoning")
-            if backend == "codex"
-            else None
+        "observation_reasoning": options.get("reasoning") or (
+            observation.get("reasoning") if observation and observation.get("reasoning") != "CLI default" else None
         ),
     }
 
@@ -405,7 +384,7 @@ def verify_checkout(plan):
     return actual
 
 
-def run_logged(command, repo, output, name):
+def run_logged(command, repo, output, name, *, env=None):
     """Keep JSON stdout separate from streamed stderr; stop descendants on Ctrl-C."""
     with (
         (output / f"{name}.stdout.json").open("w") as stdout,
@@ -418,6 +397,7 @@ def run_logged(command, repo, output, name):
             stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,
+            env=env,
         )
         try:
             for line in process.stderr:
@@ -468,9 +448,43 @@ def collect(plan, record_id, output, *, generated=False):
             raise ValueError(f"Missing official artifact: {name}")
     # Copy the entire dependency trees, not just USD/URDF entry points.
     shutil.copytree(record, output / "record")
-    shutil.copytree(artifacts, output / "artifacts")
+    with TemporaryDirectory(dir=output) as folder:
+        staged = Path(folder) / "artifacts"
+        shutil.copytree(artifacts, staged)
+        if plan.get("physics_only") and plan.get("interaction_manifest"):
+            handoff = Path(plan["interaction_manifest"])
+            if sha256(handoff) != plan["interaction_manifest_sha256"]:
+                raise ValueError("Interaction handoff changed since planning")
+            manifest = json.loads(handoff.read_text())
+            inventory = handoff.parent / manifest.get("collision", "collision") / "collision_plan.json"
+            if manifest.get("collision_plan_sha256") and (not inventory.is_file() or sha256(inventory) != manifest["collision_plan_sha256"]):
+                raise ValueError("Compiled collision inventory changed after validation")
+            if inventory.is_file():
+                compiled = json.loads(inventory.read_text())
+                if compiled.get("mode") == "adaptive":
+                    if compiled["source_structure_plan_sha256"] != plan["structure_plan_sha256"]:
+                        raise ValueError("Collision inventory belongs to another structure plan")
+                    runtime = os.environ.get("MESH_PYTHON", str(ROOT / ".venv-sam3d/bin/python"))
+                    from sam3d_common import mesh_library_environment
+                    subprocess.run([runtime, str(ROOT / "scripts/bind_collision_assets.py"),
+                                    str(staged), str(inventory)], check=True, env=mesh_library_environment(os.environ))
+        staged.rename(output / "artifacts")
     urdf = output / "artifacts/model.urdf"
     report = validate_urdf(urdf, **plan["validation"])
+    if plan.get("structure_plan"):
+        import xml.etree.ElementTree as ET
+        exported={j.get("name"):j for j in ET.parse(urdf).getroot().findall("joint")}
+        for j in json.loads(Path(plan["structure_plan"]).read_text()).get("joints",[]):
+            if j.get("continuous") and (j["name"] not in exported or exported[j["name"]].get("type")!="continuous"):
+                report["ok"]=False
+                report["errors"].append(f"Missing continuous rotation for {j['name']}")
+    if plan.get("rigid"):
+        import xml.etree.ElementTree as ET
+
+        root = ET.parse(urdf).getroot()
+        if len(root.findall("link")) != 1 or root.findall("joint"):
+            report["ok"] = False
+            report["errors"].append("Rigid mesh export requires exactly one link and zero joints")
     textures = output / "artifacts/textures"
     if has_texture_candidates(urdf):
         code = run_logged(
@@ -497,7 +511,7 @@ def collect(plan, record_id, output, *, generated=False):
         plan["command"][0],
         plan["physics"],
         estimates,
-        require_estimates=generated or policy_requested,
+        require_estimates=bool(plan.get("physics_only")) or generated or policy_requested,
     )
     dump(output / "physics_validation.json", physical)
     report["physics_ok"] = physical["ok"]
@@ -555,8 +569,8 @@ def collect(plan, record_id, output, *, generated=False):
 def execute(plan, *, direct=False, confirm=None, collect_record=None):
     if plan["missing_inputs"] and not collect_record:
         raise ValueError(f"Missing inputs: {plan['missing_inputs']}")
-    if (direct or confirm) and plan["backend"] != "codex":
-        raise ValueError("--direct/--confirm are only valid for backend=codex")
+    require_codex_backend(plan["backend"])
+    worker_env = worker_environment()
     version = verify_checkout(plan)
     if plan.get("structure"):
         load_structure(plan["structure"])
@@ -578,8 +592,8 @@ def execute(plan, *, direct=False, confirm=None, collect_record=None):
     if confirm:
         command.extend(["--confirm-reconstruction", confirm])
     # Preserve the official Codex zero-write preflight contract.
-    if plan["backend"] == "codex" and not direct and not confirm and not collect_record:
-        return subprocess.call(command, cwd=plan["repo"])
+    if not direct and not confirm and not collect_record:
+        return subprocess.call(command, cwd=plan["repo"], env=worker_env)
     preview_name = (
         "structure_review/handle-motion.mp4"
         if plan.get("structure_profile") == "teapot"
@@ -593,7 +607,7 @@ def execute(plan, *, direct=False, confirm=None, collect_record=None):
         "usdcraft_commit": version,
         "plan": plan,
         "mode": "collect" if collect_record else "reconstruct",
-        "codex_launcher": os.environ.get("USDCRAFT_CODEX_BIN"),
+        "codex_launcher": worker_env.get("USDCRAFT_CODEX_BIN"),
         "codex_unsandboxed_opt_in": os.environ.get("USDCRAFT_ALLOW_UNSANDBOXED") == "1",
     }
     if not collect_record:
@@ -609,7 +623,7 @@ def execute(plan, *, direct=False, confirm=None, collect_record=None):
         generated = not collect_record
         if not collect_record:
             dump(output / "command.json", command)
-            code = run_logged(command, Path(plan["repo"]), output, "reconstruction")
+            code = run_logged(command, Path(plan["repo"]), output, "reconstruction", env=worker_env)
             payload = json.loads((output / "reconstruction.stdout.json").read_text())
             manifest["result"] = payload
             if code or payload.get("status") != "reconstruction_ready":
@@ -709,9 +723,7 @@ def main():
     code = execute(
         plan, direct=args.direct, confirm=args.confirm, collect_record=args.collect
     )
-    # Only explicit direct execution/provider runs auto-regenerate. Collection and
-    # fingerprint-only/preflight calls retain their existing execution contracts.
-    if not args.collect and (args.direct or plan["backend"] == "provider"):
+    if args.direct:
         initial_output = Path(plan["output"])
         attempts = [{"output": plan["output"], "exit_code": code}]
         for index in range(1, args.max_repairs + 1):

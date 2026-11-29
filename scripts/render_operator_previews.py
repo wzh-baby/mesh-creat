@@ -102,7 +102,26 @@ def collision_figure(plan, parts, output):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("outputs/structure-operator-regression-20261120"))
+    parser.add_argument("--structure-plan", type=Path)
+    parser.add_argument("--collision-dir", type=Path)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if any((args.structure_plan, args.collision_dir, args.output)):
+        if not all((args.structure_plan, args.collision_dir, args.output)):
+            parser.error("--structure-plan, --collision-dir and --output must be supplied together")
+        plan = json.loads(args.structure_plan.read_text())
+        collision = json.loads((args.collision_dir / "collision_plan.json").read_text())
+        sources = {part["name"]: part["collision"] for part in collision["parts"]}
+        parts = []
+        for part in plan["parts"]:
+            name = part["name"]
+            mesh = trimesh.load(args.collision_dir / sources[name], force="mesh", process=False)
+            mesh.apply_transform(np.asarray(part["rest_transform"]))
+            if plan.get("frame", {}).get("up_axis") == "+Y":
+                mesh.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0]))
+            parts.append((name, mesh, mesh))
+        collision_figure(plan, parts, args.output)
+        return
     root = args.root.resolve()
     for case_dir in sorted(path for path in root.iterdir() if path.is_dir()):
         plan, parts = load_case(case_dir)

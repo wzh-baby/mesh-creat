@@ -26,6 +26,11 @@ def plain(value):
     return value
 
 
+def read_json_dataset(dataset):
+    # Recorders use both scalar strings and one-element string arrays.
+    return json.loads(np.asarray(dataset[()]).item())
+
+
 def dump(path, value):
     path.write_text(json.dumps(plain(value), ensure_ascii=False, indent=2) + "\n")
 
@@ -75,14 +80,38 @@ def main():
                 }
 
         f.visititems(record)
+        unit = plain(f.attrs.get("timestamp_unit", "ms"))
+        if unit != "ms":
+            raise ValueError(f"Unsupported HDF5 timestamp unit: {unit!r}")
+        tolerance = float(f.attrs.get("tolerance_ms", 20))
+        if not np.isfinite(tolerance) or tolerance < 0:
+            raise ValueError(f"Invalid timestamp tolerance: {tolerance}")
+        report["timestamp_unit_interpretation"] = (
+            "milliseconds declared by recorder" if "timestamp_unit" in f.attrs
+            else "milliseconds inferred from legacy recording timestamps"
+        )
         root = f["dataset/observation/image"]
+        if "calibration/json" in f:
+            rig = read_json_dataset(f["calibration/json"])
+            if rig.get("reference_camera") != "RGBD_0" or rig.get("translation_unit") != "m":
+                raise ValueError("Expected metric rig calibration relative to RGBD_0")
+            report["rig_calibration"] = {
+                key: rig[key] for key in ("reference_camera", "translation_unit", "preliminary", "status")
+                if key in rig
+            }
+            report["rig_color_streams"] = [
+                f"{name}_color"
+                for name in sorted(root)
+                if "color/extrinsics" in root[name]
+                and rig.get(name, {}).get("color", {}).get("relative_to_who") == "RGBD_0"
+            ]
         calibration = {}
         for camera in root:
             group = root[camera]
             calibration[camera] = {}
             if "inner_extrinsic" in group:
-                calibration[camera]["inner_extrinsic"] = json.loads(
-                    group["inner_extrinsic"][0]
+                calibration[camera]["inner_extrinsic"] = read_json_dataset(
+                    group["inner_extrinsic"]
                 )
             channels = (
                 ["color", "left", "right"] if camera.startswith("RGBD") else ["rgb"]
@@ -103,7 +132,7 @@ def main():
                     delimiter=",",
                     header="frame_index,timestamp_raw",
                     comments="",
-                    fmt="%d",
+                    fmt=("%d", "%.17g"),
                 )
                 calibration[camera][channel] = {}
                 for field in ["intrinsics", "extrinsics"]:
@@ -139,7 +168,7 @@ def main():
                         if n in selected:
                             samples.append(
                                 (
-                                    f"{key} | frame {n} | t={(int(ts[n])-int(ts[0]))/1000:.3f}s",
+                                    f"{key} | frame {n} | t={(float(ts[n])-float(ts[0]))/1000:.3f}s",
                                     rgb.copy(),
                                 )
                             )
@@ -159,11 +188,11 @@ def main():
                 dt = np.diff(ts)
                 stats = {
                     "count": len(ts),
-                    "first": int(ts[0]),
-                    "last": int(ts[-1]),
-                    "duration_raw": int(ts[-1] - ts[0]),
-                    "median_step_raw": float(np.median(dt)),
-                    "max_step_raw": int(dt.max()),
+                    "first": ts[0].item(),
+                    "last": ts[-1].item(),
+                    "duration_raw": (ts[-1] - ts[0]).item(),
+                    "median_step_raw": float(np.median(dt)) if dt.size else None,
+                    "max_step_raw": dt.max().item() if dt.size else None,
                     "non_increasing_count": int(np.sum(dt <= 0)),
                 }
                 report["streams"][key] = {
@@ -185,13 +214,11 @@ def main():
         report["aligned_equals_RGBD_0"] = bool(
             np.array_equal(aligned, timestamp_arrays["RGBD_0_color"])
         )
-    report["timestamp_unit_interpretation"] = (
-        "milliseconds inferred from epoch magnitude and ~33-unit frame intervals; common clock not independently verified"
-    )
     ref = timestamp_arrays["RGBD_0_color"]
     report["synchronization"] = {
         "reference": "RGBD_0_color",
-        "provisional_tolerance_ms": 20,
+        "tolerance_ms": tolerance,
+        "provisional_tolerance_ms": tolerance,
         "streams": {},
     }
     with (out / "timestamp_matches.csv").open("w", newline="") as handle:
@@ -204,7 +231,7 @@ def main():
                 "frame",
                 "timestamp",
                 "delta_ms",
-                "within_20ms",
+                f"within_{tolerance:g}ms",
             ]
         )
         for key, ts in timestamp_arrays.items():
@@ -220,32 +247,30 @@ def main():
             report["synchronization"]["streams"][key] = {
                 "median_abs_ms": float(np.median(abs(delta))),
                 "p95_abs_ms": float(np.percentile(abs(delta), 95)),
-                "max_abs_ms": int(abs(delta).max()),
-                "outside_20ms": int(np.sum(abs(delta) > 20)),
+                "max_abs_ms": abs(delta).max().item(),
+                f"outside_{tolerance:g}ms": int(np.sum(abs(delta) > tolerance)),
                 "reused_frame_matches": int(len(idx) - len(np.unique(idx))),
             }
             for i, (j, d) in enumerate(zip(idx, delta)):
                 writer.writerow(
                     [
                         i,
-                        int(ref[i]),
+                        ref[i].item(),
                         key,
                         int(j),
-                        int(ts[j]),
-                        int(d),
-                        bool(abs(d) <= 20),
+                        ts[j].item(),
+                        d.item(),
+                        bool(abs(d) <= tolerance),
                     ]
                 )
-    report["warnings"].extend(
-        [
-            "No independent depth dataset found in this file.",
-            "RGBD inner_extrinsic has left_to_color but no left_to_right/right_to_left transform or stereo baseline.",
-            "RGB_Camera3 and RGB_Camera4 have no extrinsics.",
-            "RGB_Camera0 extrinsics is nonidentity while relative_to_who is RGB_Camera0: reference and transform convention need clarification.",
-            "RGBD extrinsics reference RGBD_0, RGB extrinsics reference RGB_Camera0; bridge and transform direction are not confirmed.",
-            "Hand poses are available, but are not object poses; do not fuse moving-object observations using hand poses directly.",
-        ]
-    )
+    for name, channels in calibration.items():
+        inner = channels.get("inner_extrinsic", {})
+        if "left" in channels and not ({"left_to_right", "right_to_left"} & inner.keys()):
+            report["warnings"].append(f"{name}: no left/right stereo transform recorded")
+        if "rgb" in channels and "extrinsics" not in channels["rgb"]:
+            report["warnings"].append(f"{name}: no extrinsics recorded")
+    if not any("depth" in path.split("/") for path in report["schema"]):
+        report["warnings"].append("No independent depth dataset found in this file.")
     dump(out / "audit.json", report)
     sheet(first_frames, out / "first_frames_overview.jpg", columns=2)
     sheet(timelines, out / "timeline_overview.jpg", columns=6, width=320, height=235)

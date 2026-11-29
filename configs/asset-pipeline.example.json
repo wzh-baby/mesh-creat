@@ -16,7 +16,7 @@
     "output": "structure"
   },
   "physics": {
-    "backend": "provider",
+    "backend": "codex",
     "output": "physics",
     "interaction_output": "interaction"
   }

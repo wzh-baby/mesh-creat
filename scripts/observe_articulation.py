@@ -14,6 +14,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from codex_worker import sandbox_mode
+
 
 def digest(path):
     with Path(path).open("rb") as stream:
@@ -149,7 +151,7 @@ def candidate_indices(timestamps, excluded_times, *, count=9, guard=150):
 
 def timestamps_for(episode, camera):
     with (episode / "timestamps" / f"{camera}.csv").open() as stream:
-        return [int(row["timestamp_raw"]) for row in csv.DictReader(stream)]
+        return [float(row["timestamp_raw"]) for row in csv.DictReader(stream)]
 
 
 def survey_frames(config_path, out):
@@ -240,14 +242,19 @@ def infer(out, name, images, prompt, schema, model=None, reasoning=None):
     """A structured vision call, with prompts/results and model identity recorded."""
     schema_path, result_path = out / f"{name}.schema.json", out / f"{name}.json"
     save(schema_path, schema)
+    prompt = "Use only the attached images. Do not use tools or read workspace files. " + prompt
     (out / f"{name}.prompt.txt").write_text(prompt)
     command = [
         "codex",
         "exec",
         "--ephemeral",
         "--skip-git-repo-check",
+        "--disable",
+        "shell_tool",
+        "-c",
+        'service_tier="default"',
         "--sandbox",
-        "read-only",
+        sandbox_mode("read-only"),
         "-C",
         str(out),
         "--json",

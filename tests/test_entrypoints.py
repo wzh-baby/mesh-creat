@@ -22,7 +22,7 @@ import pipeline
 
 class EntrypointTests(unittest.TestCase):
     def test_interaction_and_mujoco_routes_are_registered(self):
-        self.assertEqual(pipeline.STAGES["interaction"], ("compile_interaction.py", "host"))
+        self.assertEqual(pipeline.STAGES["interaction"], ("compile_interaction.py", "physics"))
         self.assertEqual(pipeline.STAGES["validate-mujoco"], ("validate_mujoco_interaction.py", "physics"))
         self.assertEqual(pipeline.STAGES["physics"], ("run_physics_pipeline.py", "host"))
 

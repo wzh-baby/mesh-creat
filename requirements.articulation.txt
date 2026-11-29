@@ -11,3 +11,9 @@ scipy==1.15.3
 manifold3d==3.5.5
 # Bake reconstructed vertex colors into UV textures for the MuJoCo preview.
 xatlas==0.0.11
+# Convex decomposition of unannotated, non-convex source surfaces.
+coacd==1.0.7
+# Camera registration and isosurface extraction for uncalibrated RGB orbit videos.
+pycolmap==3.13.0
+scikit-image==0.25.2
+shapely==2.1.2

@@ -18,6 +18,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
+from codex_worker import sandbox_mode
+
 ROOT = Path(__file__).resolve().parents[1]
 
 SCHEMA = {
@@ -71,7 +73,7 @@ def _run_agent(images: list[Path], prompt: str, out: Path) -> dict[str, Any]:
     schema.write_text(json.dumps(SCHEMA, ensure_ascii=False, indent=2))
     command = [
         "codex", "exec", "--ephemeral", "--skip-git-repo-check",
-        "--sandbox", "read-only", "--json", "--output-schema", str(schema),
+        "--sandbox", sandbox_mode("read-only"), "--json", "--output-schema", str(schema),
         "-o", str(result),
     ]
     # argparse accepts one --image flag per image; keep this explicit for auditability.

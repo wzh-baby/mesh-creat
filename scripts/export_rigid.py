@@ -59,6 +59,8 @@ def texture_sampler(mesh):
     border = cv2.BORDER_WRAP if np.min(uv) < 0 or np.max(uv) > 1 else cv2.BORDER_REPLICATE
 
     def sample(ids, weights):
+        if not len(ids):
+            return np.empty((0, 4), dtype=np.float32)
         coords = (uv[ids] * weights[..., None]).sum(axis=1)
         coords[:, 0] = coords[:, 0] * width - .5
         coords[:, 1] = (1 - coords[:, 1]) * height - .5
@@ -156,7 +158,41 @@ def unwrap(vertices, faces):
     return uv, indices.astype(np.int32), atlas.width, atlas.height
 
 
-def bake_texture(source, vertices, faces, uv, indices, width, height):
+class DecorationOverlay:
+    """Project the first visible decorative surface onto nearby structural texels."""
+    def __init__(self, structural, decorative):
+        self.colors = SourceSurface(decorative)
+        self.structural_scene = ray_scene(structural.vertices, structural.faces)
+        self.depth = float(np.linalg.norm(np.ptp(structural.vertices, axis=0)) * .01)
+        self.scene = ray_scene(self.colors.vertices, self.colors.faces)
+        self.painted = 0
+        self.host_faces = set()
+        self.projected = np.zeros(len(self.colors.parts), dtype=bool)
+
+    def apply(self, points, normals, rgba):
+        from open3d import core
+
+        start = points + normals * self.depth
+        rays = np.ascontiguousarray(np.column_stack((start, -normals)), dtype=np.float32)
+        rays = core.Tensor(rays)
+        host_depth = self.structural_scene.cast_rays(rays)["t_hit"].numpy()
+        hits = self.scene.cast_rays(rays)
+        ids = hits["primitive_ids"].numpy()
+        distance = hits["t_hit"].numpy()
+        selected = (distance <= self.depth * 1.001) & (distance <= host_depth + self.depth * .001)
+        if selected.any():
+            for index, (first, end, _) in enumerate(self.colors.parts):
+                self.projected[index] |= np.any((ids[selected] >= first) & (ids[selected] < end))
+            colors = self.colors.paint(ids[selected],
+                                       barycentric(hits["primitive_uvs"].numpy()[selected]))
+            alpha = colors[:, 3, None]
+            rgba[selected, :3] = colors[:, :3] * alpha + rgba[selected, :3] * (1 - alpha)
+            self.painted += int(np.count_nonzero(alpha))
+            selected[selected] = alpha[:, 0] > 0
+        return selected
+
+
+def bake_texture(source, vertices, faces, uv, indices, width, height, overlay=None):
     import cv2
     from open3d import core
 
@@ -166,6 +202,10 @@ def bake_texture(source, vertices, faces, uv, indices, width, height):
     u = (np.arange(width, dtype=np.float32) + .5) / width
     v = 1 - (np.arange(height, dtype=np.float32) + .5) / height
     same_mesh = vertices is source.vertices
+    if overlay is not None:
+        triangles = vertices[faces]
+        normals = np.cross(triangles[:,1]-triangles[:,0], triangles[:,2]-triangles[:,0])
+        normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-30)
     rows = max(1, BATCH // width)
     for start in range(0, height, rows):
         region = slice(start, min(start + rows, height))
@@ -182,6 +222,10 @@ def bake_texture(source, vertices, faces, uv, indices, width, height):
         else:
             points = (vertices[faces[ids]] * weights[..., None]).sum(axis=1)
             rgba = source.project(points)
+        if overlay is not None and len(ids):
+            points = (vertices[faces[ids]] * weights[..., None]).sum(axis=1)
+            painted = overlay.apply(points, normals[ids], rgba)
+            overlay.host_faces.update(np.unique(ids[painted]).tolist())
         valid[region] = covered.reshape(x.shape)
         pixels[region][valid[region]] = rgb_bytes(rgba[:, :3])
     if not valid.any():
@@ -209,9 +253,31 @@ def write_obj(path, vertices, faces, normals, uv, uv_faces):
     )
 
 
+def bake_visual(source, *, reduce=True):
+    from PIL import Image
+    import trimesh
+    from visual_roles import scene_surfaces
+
+    surfaces = list(scene_surfaces(trimesh.load(source, force="scene", process=False)))
+    surface = SourceSurface([mesh for _, mesh, decorative in surfaces if not decorative])
+    prints = [mesh for _, mesh, decorative in surfaces if decorative]
+    overlay = DecorationOverlay(surface, prints) if prints else None
+    vertices, faces = surface.carrier() if reduce else (surface.vertices, surface.faces)
+    mesh = trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
+    normals = mesh.vertex_normals.astype(np.float32)
+    uv, uv_faces, width, height = unwrap(vertices, faces)
+    texture = Image.fromarray(bake_texture(surface, vertices, faces, uv, uv_faces, width, height, overlay))
+    if overlay is not None and (len(prints) != len(overlay.projected) or not overlay.projected.all()):
+        raise ValueError("A decorative surface could not be projected onto a structural surface")
+    details = {"texture_only": [name for name, _, decorative in surfaces if decorative],
+               "source_triangles": len(surface.faces), "decoration_texels": overlay.painted if overlay else 0}
+    if not reduce and overlay:
+        details["painted_faces"] = sorted(overlay.host_faces)
+    return vertices, faces, normals, uv, uv_faces, texture, details
+
+
 def export_rigid(source, output, *, name="mesh", meters_per_unit=None, existing_usdz=None):
     """Write a complete directory in one rename; allow reusing a curated physics asset."""
-    from PIL import Image
     import trimesh
 
     from rigid_usd import create_rigid_usdz, inspect_rigid_usdz
@@ -224,12 +290,7 @@ def export_rigid(source, output, *, name="mesh", meters_per_unit=None, existing_
     if output.exists():
         raise FileExistsError(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    surface = SourceSurface(trimesh.load_scene(source, process=False).dump())
-    vertices, faces = surface.carrier()
-    mesh = trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
-    normals = mesh.vertex_normals.astype(np.float32)
-    uv, uv_faces, width, height = unwrap(vertices, faces)
-    texture = Image.fromarray(bake_texture(surface, vertices, faces, uv, uv_faces, width, height))
+    vertices, faces, normals, uv, uv_faces, texture, details = bake_visual(source)
     scale = "canonical_unmeasured" if meters_per_unit is None else meters_per_unit
 
     with TemporaryDirectory(dir=output.parent) as temp:
@@ -239,7 +300,17 @@ def export_rigid(source, output, *, name="mesh", meters_per_unit=None, existing_
         write_obj(bundle / (name + ".obj"), vertices, faces, normals, uv, uv_faces)
         usdz = bundle / (name + ".usdz")
         if existing_usdz is None:
-            create_rigid_usdz(usdz, vertices, faces, normals, uv[uv_faces], meters_per_unit)
+            from compile_collision import compile_collision
+            from rigid_physics_plan import rigid_plan
+
+            plan_path = Path(temp) / "structure.json"
+            plan_path.write_text(json.dumps(rigid_plan(source, meters_per_unit=meters_per_unit)))
+            root = compile_collision(plan_path, Path(temp) / "collision")
+            inventory = json.loads((root / "collision_plan.json").read_text())
+            proxies = [trimesh.load(root / entry["path"], force="mesh", process=False)
+                       for entry in inventory["parts"][0]["components"]]
+            create_rigid_usdz(usdz, vertices, faces, normals, uv[uv_faces], meters_per_unit,
+                              colliders=[(p.vertices, p.faces) for p in proxies])
         else:
             shutil.copyfile(existing_usdz, usdz)
             scale = "retained_usdz"
@@ -249,8 +320,8 @@ def export_rigid(source, output, *, name="mesh", meters_per_unit=None, existing_
         "files": [str(output / (name + suffix)) for suffix in SUFFIXES],
         "vertices": len(vertices),
         "triangles": len(faces),
-        "source_triangles": len(surface.faces),
-        "texture_size": [width, height],
+        **details,
+        "texture_size": list(texture.size),
         "collision_shapes": collision_count,
         "scale": scale,
     }

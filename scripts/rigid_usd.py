@@ -7,34 +7,13 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 
-def collision_hulls(vertices, faces):
-    import coacd
-    import open3d as o3d
+def collision_hulls(vertices, faces, meters_per_unit=1.):
+    from adaptive_collision import optimize
     import trimesh
 
-    extent = np.ptp(vertices, axis=0).max()
-    origin = vertices.mean(axis=0)
-    geometry = o3d.geometry.TriangleMesh(
-        o3d.utility.Vector3dVector((vertices - origin) / extent),
-        o3d.utility.Vector3iVector(faces),
-    )
-    geometry.remove_duplicated_vertices().remove_duplicated_triangles()
-    geometry.remove_degenerate_triangles().remove_unreferenced_vertices()
-    if len(geometry.triangles) > 12_000:
-        geometry = geometry.simplify_quadric_decimation(12_000)
-    points, triangles = np.asarray(geometry.vertices), np.asarray(geometry.triangles)
-    mesh = trimesh.Trimesh(vertices=points, faces=triangles, process=False)
-    hull = mesh.convex_hull
-    if mesh.is_volume and mesh.volume >= hull.volume * .985:
-        return [(hull.vertices * extent + origin, hull.faces)]
-
-    coacd.set_log_level("error")
-    parts = coacd.run_coacd(coacd.Mesh(points, triangles), threshold=.05, max_convex_hull=32,
-                           preprocess_resolution=40, resolution=1500, mcts_nodes=10,
-                           mcts_iterations=40, decimate=True, max_ch_vertex=128)
-    if not parts:
-        raise RuntimeError("Convex decomposition produced no collision geometry.")
-    return [(points * extent + origin, indices) for points, indices in parts]
+    mesh = trimesh.Trimesh(vertices, faces, process=True)
+    hulls, _ = optimize(mesh, meters_per_unit)
+    return [(h.vertices, h.faces) for h in hulls]
 
 
 def author_mesh(stage, path, vertices, faces):
@@ -74,10 +53,11 @@ def bind_color(stage, mesh, filename):
     UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(material)
 
 
-def create_rigid_usdz(output, vertices, faces, normals, face_uv, meters_per_unit):
+def create_rigid_usdz(output, vertices, faces, normals, face_uv, meters_per_unit, *, colliders=None):
     from pxr import Sdf, Usd, UsdGeom, UsdPhysics, UsdUtils, Vt
 
-    colliders = collision_hulls(vertices, faces)
+    if colliders is None:
+        colliders = collision_hulls(vertices, faces, meters_per_unit or 1.)
     with TemporaryDirectory(dir=output.parent) as temp:
         directory = Path(temp)
         texture = output.with_suffix(".png")

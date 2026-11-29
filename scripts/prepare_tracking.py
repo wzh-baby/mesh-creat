@@ -14,8 +14,9 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("--bindings", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--target-key", help="Exact metadata field:index")
     args = parser.parse_args()
-    targets = semantic_targets(args.source)
+    targets = semantic_targets(args.source, args.target_key)
     bindings = json.loads(args.bindings.read_text()) if args.bindings else {}
     extra = set(bindings) - {target["target_key"] for target in targets}
     if extra:
@@ -35,6 +36,8 @@ def main():
         "source": str(args.source.resolve()),
         "objects": targets,
     }
+    if args.target_key is not None:
+        document["target_key"] = args.target_key
     write_json(args.output, document)
     if bindings:
         load_spec(args.output)

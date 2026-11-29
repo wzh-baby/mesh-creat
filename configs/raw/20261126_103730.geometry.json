@@ -1,0 +1,10 @@
+{
+  "object-04": {
+    "dimensions_m": [0.054, null, null],
+    "reference": {
+      "method": "Median of four hand-reviewed photo silhouette aspect ratios multiplied by the original RGB-D long axis. Photos have no metric reference.",
+      "photo_short_to_long_ratios": [0.6418, 0.7393, 0.6647, 0.7316],
+      "rgbd_reference_length_m": 0.07746
+    }
+  }
+}

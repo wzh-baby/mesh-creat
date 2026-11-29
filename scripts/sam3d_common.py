@@ -12,6 +12,16 @@ DEFAULT_WEIGHTS = (
 )
 
 
+def mesh_library_environment(env):
+    """Include the bundled OpenGL runtime when launching a mesh worker."""
+    runtime = Path(env.get("SAM3D_RUNTIME", ROOT / "checkpoints/sam3d-runtime"))
+    library = str(runtime / "render-gl/lib")
+    paths = env.get("LD_LIBRARY_PATH", "").split(os.pathsep)
+    if Path(library).is_dir() and library not in paths:
+        return {**env, "LD_LIBRARY_PATH": os.pathsep.join([p for p in paths if p] + [library])}
+    return env
+
+
 def digest(path):
     h = hashlib.sha256()
     with Path(path).open("rb") as stream:
@@ -25,7 +35,7 @@ def resolve(base, value):
     return (base / path).resolve() if not path.is_absolute() else path.resolve()
 
 
-def load_pipeline(weights):
+def load_pipeline(weights, *, external_depth=False):
     os.environ.setdefault("LIDRA_SKIP_INIT", "1")
     os.environ.setdefault("ATTN_BACKEND", "sdpa")
     os.environ.setdefault("SPARSE_ATTN_BACKEND", "sdpa")
@@ -54,9 +64,10 @@ def load_pipeline(weights):
     cfg.workspace_dir = str(weights.resolve())
     cfg.compile_model = False
     cfg.rendering_engine = "pytorch3d"
-    cfg.depth_model.model.pretrained_model_name_or_path = str(
-        ROOT / "checkpoints/moge-vitl/model.pt"
-    )
+    if external_depth:
+        cfg.depth_model = None
+    else:
+        cfg.depth_model.model.pretrained_model_name_or_path = str(ROOT / "checkpoints/moge-vitl/model.pt")
     torch.hub.load = local_hub
     try:
         pipeline = instantiate(cfg)

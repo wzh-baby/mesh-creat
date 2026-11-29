@@ -30,7 +30,9 @@ def select_operators(plan: dict) -> list[str]:
             selected.add(operator)
     for feature in plan.get("features", []) or []:
         kind = feature.get("kind")
-        if kind in {"thread", "screw"}:
+        if kind == "caster_assembly":
+            selected.add("caster_assembly")
+        elif kind in {"thread", "screw"}:
             selected.add("thread")
         elif kind in {"hinge", "rocker", "knob"}:
             selected.add("hinge")
@@ -58,9 +60,18 @@ def compile_structure_operators(
     operators = select_operators(plan)
     reports = {}
     public_plan = structure_plan
+    if "caster_assembly" in operators:
+        from caster_assembly import expand_casters
+
+        expanded = expand_casters(plan)
+        if expanded != plan:
+            public_plan = output_dir / "expanded_structure_plan.json"
+            public_plan.write_text(json.dumps(expanded, indent=2))
+        plan = expanded
+        reports["caster_assembly"] = {"status": "passed", "stage": "expand_casters"}
     if "thread" in operators:
         public_plan, reports["thread"] = compile_threaded_structure(
-            structure_plan,
+            public_plan,
             output_dir=output_dir,
             feature_plan=feature_plan,
             source_hdf5=source_hdf5,
@@ -77,10 +88,41 @@ def compile_structure_operators(
                 "message": "Feature geometry was compiled before collision generation.",
             }
     feature_report = output_dir / "feature_plan.json"
+    compiled_features = json.loads(feature_report.read_text()) if feature_report.is_file() else {}
+    if compiled_features.get("stage") == "compile_observed_structure":
+        routes = compiled_features["joint_operators"]
+        active = {j["name"] for j in plan.get("joints", []) if j["type"] != "fixed"}
+        if set(routes) != active or compiled_features.get("sweep") != "passed":
+            raise ValueError("Observed operator report and verified structure plan disagree")
+        operators = sorted({route["operator"] for route in routes.values()})
+        reports = {name: {"status": "passed", "stage": compiled_features["stage"]} for name in operators}
+    joint_routes = dict(compiled_features.get("joint_operators", {}))
+    if plan.get("partition_method") == "photo_grounded_source_faces":
+        for joint in plan.get("joints", []):
+            operator = joint.get("operator")
+            if operator:
+                joint_routes[joint["name"]] = {"operator": operator, "evidence": joint.get("evidence", [])}
+        for operator in ("hinge", "slider"):
+            if operator in reports:
+                reports[operator] = {"status": "passed", "stage": "source_surface_joint_partition"}
+    if "caster_assembly" in operators:
+        caster_joints = {
+            f"{feature['id']}_{suffix}"
+            for feature in plan["features"] if feature.get("kind") == "caster_assembly"
+            for suffix in ("swivel", "roll")
+        }
+        for joint in plan["joints"]:
+            if joint["name"] in caster_joints:
+                joint_routes[joint["name"]] = {"operator": "caster_assembly"}
+            elif joint["type"] == "revolute":
+                joint_routes.setdefault(joint["name"], {"operator": "hinge"})
+        if "hinge" in reports and not feature_report.is_file():
+            reports["hinge"]["stage"] = "declared_revolute_joint"
     report = {
         "schema_version": 1,
         "status": "passed" if all(item.get("status") == "passed" for item in reports.values()) else "failed",
         "operators": operators,
+        "joint_operators": joint_routes,
         "structure_plan": str(public_plan),
         "reports": {
             name: {

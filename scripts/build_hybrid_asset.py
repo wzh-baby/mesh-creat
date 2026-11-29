@@ -106,13 +106,13 @@ def validate_config(config):
 
 
 def load_mesh(path):
-    return trimesh.load_scene(path, process=False).to_mesh()
+    return trimesh.load(path, force="scene", process=False).to_mesh()
 
 
 def world_proxies(config, base):
     if not config.get("structure_mesh"):
         return None
-    scene = trimesh.load_scene(base / config["structure_mesh"], process=False)
+    scene = trimesh.load(base / config["structure_mesh"], force="scene", process=False)
     transform = matrix(config["structure_to_asset"])
     from assembly_geometry_gate import correction_for_node
     result = {}
@@ -205,7 +205,7 @@ def prepare_visuals(config, base, proxies):
     meshes, labels, provenance = [], [], []
     for index, (filename, transform) in enumerate(inputs):
         path = (base / filename).resolve()
-        surface = SourceSurface(trimesh.load_scene(path, process=False).dump())
+        surface = SourceSurface(trimesh.load(path, force="scene", process=False).dump())
         vertices, faces = surface.vertices, surface.faces
         if budget is not None and budget >= 100 and len(faces) > budget:
             import open3d as o3d

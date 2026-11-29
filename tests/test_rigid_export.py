@@ -14,6 +14,31 @@ DEPENDENCIES = ("trimesh", "open3d", "xatlas", "pxr", "coacd", "cv2", "PIL")
 
 @unittest.skipUnless(all(importlib.util.find_spec(name) for name in DEPENDENCIES), "mesh export dependencies required")
 class RigidExportTests(unittest.TestCase):
+    def test_print_is_baked_onto_retained_faces(self):
+        import numpy as np
+        import trimesh
+        from export_rigid import bake_visual
+
+        scene = trimesh.Scene()
+        body = trimesh.creation.box()
+        body.visual.vertex_colors = [0, 255, 0, 255]
+        scene.add_geometry(body, node_name="body")
+        label = trimesh.Trimesh(
+            vertices=[[-.2,-.2,.501],[.2,-.2,.501],[.2,.2,.501],[-.2,.2,.501]],
+            faces=[[0,1,2],[0,2,3]], process=False)
+        label.visual.vertex_colors = [255, 0, 0, 255]
+        scene.add_geometry(label, node_name="test_decal")
+        with tempfile.TemporaryDirectory() as tmp, patch("export_rigid.ATLAS_SIZE", 128):
+            path = Path(tmp) / "source.glb"
+            scene.export(path)
+            _, faces, _, _, _, texture, details = bake_visual(path)
+            pixels = np.asarray(texture)
+            self.assertEqual(len(faces), len(body.faces))
+            self.assertEqual(details["texture_only"], ["test_decal"])
+            self.assertGreater(details["decoration_texels"], 0)
+            self.assertTrue((pixels == [255, 0, 0]).all(axis=2).any())
+            self.assertTrue((pixels == [0, 255, 0]).all(axis=2).any())
+
     def test_geometry_and_material_round_trip(self):
         import numpy as np
         from PIL import Image

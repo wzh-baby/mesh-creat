@@ -39,6 +39,13 @@ class TrackingTests(unittest.TestCase):
             [obj["name"] for obj in semantic_targets(self.source)], ["打气筒"]
         )
 
+    def test_select_one_instance_in_unfamiliar_metadata(self):
+        self.create_source({"货柜": ["甲", "乙"], "新餐具种类": ["碟"]})
+        target = semantic_targets(self.source, "货柜:1")[0]
+        self.assertEqual((target["name"], target["value_index"]), ("乙", 1))
+        with self.assertRaises(ValueError):
+            semantic_targets(self.source, "货柜:2")
+
     def test_missing_semantics_rejected(self):
         self.create_source({"使用的手": ["右手"]})
         with self.assertRaises(ValueError):
